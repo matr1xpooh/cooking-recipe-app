@@ -19,9 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22.17'
           cache: npm
@@ -32,11 +32,13 @@ jobs:
       - name: Lint (Prettier and ESLint)
         run: npm run lint
 
+      # The build generates the Paraglide message modules (src/lib/paraglide, not in git), which
+      # the type check and the unit tests import, so it runs first.
+      - name: Build
+        run: npx vite build
+
       - name: Type check (svelte-check)
         run: npm run check
 
       - name: Unit tests
         run: npm test
-
-      - name: Build
-        run: npx vite build
