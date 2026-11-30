@@ -9,7 +9,7 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
-		"build": "npm run lint && npm run check && npm test && vite build && playwright test",
+		"build": "vite build && npm run lint && npm run check && npm test && playwright test",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
