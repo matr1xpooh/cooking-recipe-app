@@ -85,3 +85,52 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+
+  deploy:
+    name: Deploy to production (needs your approval)
+    needs: [check, e2e]
+    # Only from main, and only after both jobs pass. The production environment makes the run
+    # wait for a reviewer's approval before any job step starts.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Not cancelled mid-way: a half-finished deploy is harder to recover from than a finished one.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.17'
+          cache: npm
+
+      # The production build (npm run build, which SST runs) includes the e2e tests, so it needs
+      # the same Java and Chromium as the e2e job.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Short-lived credentials for the recipes-github-deploy role, limited to this repo's
+      # production environment (see the role's trust policy).
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-west-1
+
+      - name: Deploy to production
+        env:
+          BUDGET_EMAIL: ${{ secrets.BUDGET_EMAIL }}
+        run: npx sst deploy --stage production
