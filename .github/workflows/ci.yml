@@ -130,7 +130,10 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: eu-west-1
 
+      # The README requires both on every production deploy: without APP_ORIGIN the sign-in
+      # callback and the invitation links point at a placeholder address.
       - name: Deploy to production
         env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
           BUDGET_EMAIL: ${{ secrets.BUDGET_EMAIL }}
         run: npx sst deploy --stage production
