@@ -40,5 +40,9 @@ jobs:
       - name: Type check (svelte-check)
         run: npm run check
 
+      # The vitest browser project runs in Chromium, which the runner does not ship with.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
       - name: Unit tests
         run: npm test
