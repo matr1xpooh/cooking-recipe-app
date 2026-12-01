@@ -108,7 +108,7 @@ A personal recipe book for a small group of known users (household, family, frie
 - Custom domain and TLS certificate through Route 53 and ACM. **Deferred:** no domain has been chosen. The first deployment uses the default CloudFront address; the domain block stays commented in `sst.config.ts` until then.
 - Storage:
   - Recipes, tags, and translation cache: DynamoDB (one table, on-demand billing).
-  - Images: private S3 bucket; served through the app or short-lived signed URLs.
+  - Images: private S3 bucket; the app serves them through the server. No signed URLs.
 - The Lambda's IAM role grants Textract `DetectDocumentText`, Translate `TranslateText`, Comprehend `DetectDominantLanguage` (Translate's automatic language detection uses it), and access to the table and bucket — nothing else. No AWS keys in code or environment files.
 - Authentication: Amazon Cognito user pool with admin-created users, enforced in `hooks.server.ts`.
 - AWS Budgets at $10/month: an email at 80% of actual spend and at a forecast of 100%. A budget action at 80% of actual spend attaches a deny-all policy (`StopAppPolicy`) to the server's role, so the app can no longer reach its table, photos, Translate or Textract. Budgets updates spend only a few times a day, so the stop can come hours late.
@@ -116,7 +116,6 @@ A personal recipe book for a small group of known users (household, family, frie
 ### 4.3 Storage abstraction
 
 - All persistence goes through one interface, `RecipeStore` in `src/lib/server/store.ts`, backed by DynamoDB + S3 everywhere: deployed, local runs (DynamoDB Local and an S3 emulator) and tests. There is no local-file store.
-- There is no local-file store. All data is on AWS.
 - Data migrations: `src/lib/server/migrations.ts` holds numbered, reversible migrations, recorded in the recipe table. The deploy runs them before `sst deploy`. A release only adds data; the list is empty for now.
 - Usage counts: one record per action (recipe saved or deleted, photo added, translation shown or failed, import failed, sign-in), with the recipe it concerns and no person. Records expire after about 13 months. `scripts/usage-summary.ts` prints them.
 - The machine-translation cache is on the server, in DynamoDB, keyed by a hash of the original text and the target language. A translation is only made once for everyone.
@@ -141,10 +140,10 @@ A personal recipe book for a small group of known users (household, family, frie
 
 ## 6. Screens
 
-1. **Recipe list** — title, with sign-out (or the sign-in icon for visitors) at the top right; language switch and text size; text links to add a recipe and manage tags; Active and Archived tabs; search; tag filters folded behind a Filters button, with Select beside it; press and hold a recipe (or press Space on it) to select several, then the bar offers Shopping list, Archive or Delete; cards with photo, title, tags.
+1. **Recipe list** — title, with a menu at the top right holding the language switch, text size and sign-out; language switch and text size; text links to add a recipe and manage tags; Active and Archived tabs; search; tag filters folded behind a Filters button, with Select beside it; press and hold a recipe (or press Space on it) to select several, then the bar offers Shopping list, Archive or Delete; cards with photo, title, tags.
 2. **Recipe page** — gallery, title, source link (with start time), ingredients, steps, inline notes, tags, language switch. Signed in: edit in place, add ingredients and steps, manage photos. A "+ Shopping list" button and a Share action.
 3. **New recipe** — import from URL, import from photo, then the editable form. There is no separate edit page.
-4. **Translation** — “View in original language” edits the original text; a hand-edited translation is flagged when the original changes, and “Reset my edits” discards it.
+4. **Translation** — “Read original” shows the original text; edits made there change the recipe in every language. A hand-edited translation is flagged when the original changes, and “Reset edits” discards it and translates again.
 5. **Tag manager** — list with counts, merge, remove.
 6. **Sign in** and **Install** pages.
 7. **Shopping list** — the recipes it covers, with a remove button for each.
@@ -158,7 +157,7 @@ See [README.md](README.md) for how to run the app and the current phase table.
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1     | Storage interface (`RecipeStore`)                                                                                                                  | Done                                                                                                                                           |
 | 2     | Cognito sign-in, per-user rate limits                                                                                                              | Done. Sign-in works on the deployed site                                                                                                       |
-| 3     | PWA: manifest, icons, install page with QR, wake lock, offline reading, sign-out                                                                   | Done. Icons are placeholders                                                                                                                   |
+| 3     | PWA: manifest, icons, install page with QR, wake lock, offline reading, sign-out                                                                   | Done. The app icon is the dumpling design                                                                                                      |
 | 4     | UI gaps: photo capture, list thumbnails, per-item notes, rich text, side-by-side translation edit, language switch speed, tap targets and contrast | Done. Language switch takes about 10 ms; the translated recipe body still waits for the translation service the first time a language is shown |
 | 5     | AWS: SST v3, DynamoDB and S3 storage, migration, budget alarm and stop, per-user language setting, server-side translation cache                   | Deployed to production (eu-west-1). Per-user language saved on the server                                                                      |
 | 6     | Browser tests for the main flows                                                                                                                   | Done: Playwright end-to-end suite in `e2e/`, run in CI                                                                                         |
@@ -178,8 +177,8 @@ Decisions made along the way:
 - The archive is two tabs: Active and Archived.
 - Machine translation is for signed-in users only. Signed-out visitors cannot reach recipes at all.
 - Passkeys and authenticator codes are blocked for now. Cognito will not require an authenticator code while the passkey setting is "single factor", and a passkey on `*.cloudfront.net` cannot be used on the Cognito sign-in domain. Both need a custom domain shared by the app and the sign-in page.
-- Text size: an A− / A+ control on the list header steps the root font size from 50% to 150%, saved per device (issue #20).
-- Sign-out is an icon (a door with an arrow) at the top right of the list. Visitors see a sign-in icon there.
+- Text size: an A− / A+ control in the menu steps the root font size through eight steps, from 56% to 168%, default 112%, saved per device (issue #20).
+- Sign-out is an icon (a door with an arrow) in the menu. Signed-out visitors get a "Sign in" link in the same menu.
 - Translate's automatic detection can return a language it does not support for short Cyrillic text (for example "cv" for Russian). Such text is retried with Russian as the source language. Any other failure is reported as it is. The retry does not check text length.
 - Deploys go through CI and need the `APP_ORIGIN` variable and the `BUDGET_EMAIL` secret set; see the README.
 - Pushes to `main` deploy to production only after the checks pass and a reviewer approves the `production` environment. Data migrations run before `sst deploy`, and each release only adds data.
