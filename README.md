@@ -59,7 +59,8 @@ flowchart LR
   cf -->|pages and API| server
   server --> ddb
   server --> photos
-  server -->|sign-in| pool
+  server -->|sign-in: server calls the Cognito API| pool
+  server -->|sign-out redirect to the hosted /logout| pool
   pool -->|invitation email| invite
   server --> textract
   server --> translate
@@ -82,6 +83,39 @@ flowchart LR
 There is no SES. Cognito sends the invitation emails itself, from its default sender.
 
 Locally, the same code talks to DynamoDB Local and an S3 emulator instead of AWS. See [Storage](#storage).
+
+The site has no custom domain yet, so CloudFront serves it on its default address with its default certificate. Nothing in AWS Certificate Manager (ACM) is in use. A custom domain would need an ACM certificate in us-east-1 and a Route 53 record.
+
+### Sign-in
+
+The browser never calls Cognito. It posts the form to the app's server, and the server calls the Cognito API.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant S as App server (Lambda, via CloudFront)
+  participant C as Cognito API (user pool)
+  B->>S: POST /signin (email, password)
+  S->>C: InitiateAuth, USER_PASSWORD_AUTH
+  C-->>S: ID token, or a new-password challenge
+  S->>S: check the ID token against the pool's keys, issuer, client id and expiry
+  S-->>B: signed httpOnly session cookie (8 hours), redirect to the page asked for
+  B->>S: POST /auth/logout
+  S-->>B: redirect to the Cognito domain /logout, then back to /signin
+```
+
+### Deployment
+
+```mermaid
+flowchart LR
+  push["Push to main"] --> ci["GitHub Actions: check and e2e jobs"]
+  ci --> approval["Reviewer approves the production environment"]
+  approval --> oidc["OIDC: assume recipes-github-deploy role"]
+  oidc --> migrate["scripts/migrate.ts up"]
+  migrate --> deploy["npx sst deploy --stage production"]
+  deploy --> aws["AWS stack: CloudFront, Lambda, DynamoDB, S3, Cognito, Budgets"]
+  aws --> smoke["smoke job: read-only checks on the live site"]
+```
 
 ## Getting started
 
