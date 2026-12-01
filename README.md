@@ -22,7 +22,7 @@ The product brief is in [APP_PROMPT.md](APP_PROMPT.md). It is the standing spec 
 - **Translation fixes:** when a translated ingredient is corrected by hand, the wrong word can be saved as a fix. The fix replaces that word in the original text before translation, for every recipe in that language (`src/lib/recipes/glossary.ts`). The API is `/api/glossary`: list (GET), add (POST) and delete (`DELETE /api/glossary/<id>`).
 - **Recipe list:** the title, the sign-out icon (or sign-in icon) at the top right, languages and text size (A− / A+), links to add a recipe and manage tags, Active and Archived tabs, search, and tag filters folded behind a Filters button. Press and hold a recipe (or Space on it) to select several; the bar then offers Shopping list, Archive or Delete for them, and Done leaves selecting. A recipe screen has "+ Shopping list", and the shopping list shows which recipes it covers, with a remove button for each.
 - **Phone use:** installable to the home screen (PWA), the screen stays awake while a recipe is open, and recipes already viewed open without a connection.
-- **Sign-in:** recipes can be read by anyone with the link (the list, a recipe, its photos and edited translations). Everything else needs a signed-in user: editing, import, photo reading and machine translation. Accounts are created by an administrator in Amazon Cognito; there is no public sign-up. Sign-in is by password for now.
+- **Sign-in:** every page and API route needs a signed-in user. A signed-out visit goes to the sign-in form and returns to the page after signing in. Accounts are created by an administrator in Amazon Cognito; there is no public sign-up. Sign-in is by password for now, with the app's own form.
 
 Not yet done, see [Status](#status) and [Known issues](#known-issues): passkey and authenticator sign-in (blocked until the app has a custom domain), and the Safari list problem.
 
@@ -109,8 +109,8 @@ Set these in `.env` (git-ignored):
 | Variable            | Purpose                                                                                                                                                  |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `COGNITO_ISSUER`    | The user pool's issuer URL.                                                                                                                              |
-| `COGNITO_DOMAIN`    | The hosted sign-in domain, with `https://`.                                                                                                              |
-| `COGNITO_CLIENT_ID` | The app client's id. The client needs the authorization code flow with PKCE.                                                                             |
+| `COGNITO_DOMAIN`    | The Cognito domain, with `https://`. Used for sign-out.                                                                                                  |
+| `COGNITO_CLIENT_ID` | The app client's id. The client needs the `USER_PASSWORD_AUTH` flow.                                                                                     |
 | `SESSION_SECRET`    | At least 32 random characters. Signs the session cookies.                                                                                                |
 | `AWS_REGION`        | Region for Textract and Translate.                                                                                                                       |
 | `AUTH`              | Leave unset. `off` disables sign-in (local development only).                                                                                            |
@@ -231,17 +231,18 @@ The `smoke` job then checks the live site. Concurrent deploys queue; a running d
 
 **Testing the deployed app.** `npm run test:e2e:deployed` deploys the `e2e` stage (its own table, bucket, user pool and site), creates a test user with a random password, runs the same end-to-end tests against the site, then deletes the test user and removes the stage. It sets that stage's `SessionSecret` and a placeholder `YouTubeApiKey`, and turns translation off on it. It needs AWS credentials and creates real resources for the few minutes it runs. It never touches production.
 
-The Cognito hosted sign-in domain defaults to `recipes-<stage>`. Set `COGNITO_DOMAIN_PREFIX` before the first deploy if that name is taken.
+The Cognito domain defaults to `recipes-<stage>`. Set `COGNITO_DOMAIN_PREFIX` before the first deploy if that name is taken.
 
 Not yet set up: a custom domain (add the commented `domain` block in `sst.config.ts` and set `APP_ORIGIN` to match).
 
 ### Security notes
 
-- Recipes can be read without a session (GET only, for the list, a recipe, its photos and edited translations). Every other page and `/api/**` route needs a session. Unauthenticated API calls get `401`; pages redirect to `/signin`.
+- Every page and `/api/**` route needs a session, except the sign-in page, sign-out and static files. Unauthenticated API calls get `401`; pages redirect to `/signin`. Recipes are not readable without signing in.
 - Machine translation needs a session, so translation spend stays with the household.
 - The AWS budget alarm emails at 80% of $10 of actual spend and at a forecast of 100%. At 80% of actual spend, a budget action attaches a deny-all policy to the server's role, which stops the app's AWS calls. To undo it, detach `StopAppPolicy` from the server role in IAM.
 - Sessions are HMAC-signed httpOnly cookies. The Cognito ID token is checked against the pool's published keys (RS256, issuer, client id, expiry).
-- Sign-in uses the authorization code flow with PKCE, with a state check.
+- Sign-in is the app's own email and password form, which sends the password to Cognito's sign-in API over HTTPS (`USER_PASSWORD_AUTH`). Cognito's hosted sign-in pages and the authorization code flow are not used. Accounts with a temporary password are asked for a new one.
+- Sign-out ends the Cognito session too, through the hosted domain's `/logout`.
 - The metered endpoints (translate, OCR, import) have a per-user rate limit. This is a safety net per server instance; the AWS budget alarm is the real cost cap.
 - Image uploads are checked for size and for PNG or JPEG content.
 - Recipe text is shown as text, never as HTML. Notes use a small markup subset (`src/lib/recipes/notes.ts`).

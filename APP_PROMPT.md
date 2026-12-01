@@ -9,9 +9,9 @@ A personal recipe book for a small group of known users (household, family, frie
 ## 2. Users and access
 
 - 1–10 known users. No public sign-up.
-- Recipes can be read by anyone with the link: the list, a recipe, its photos and its edited translations (GET only). Everything else needs a signed-in user: pages redirect to sign-in, API routes answer 401.
+- Everything needs a signed-in user: pages redirect to sign-in, API routes answer 401. Only the sign-in page, sign-out and static files are open. (Since 2026-11-15; before that, recipes could be read through the link.)
 - Machine translation is for signed-in users only, so translation spend stays with the household.
-- Sign-in uses Cognito's hosted sign-in (managed login) with the authorization code flow and PKCE. The session is a signed, httpOnly cookie that lasts 8 hours. Sign-in is by password for now; passkeys and an authenticator code are planned but blocked (see section 7).
+- Sign-in is the app's own email and password form, which posts to Cognito's sign-in API (since 2026-11-15; the hosted Cognito pages and the PKCE redirect flow were removed). The session is a signed, httpOnly cookie that lasts 8 hours. Sign-in is by password for now; passkeys and an authenticator code are planned but blocked (see section 7).
 - All users share one recipe collection.
 
 ## 3. Functionality
@@ -176,7 +176,7 @@ Decisions made along the way:
 - Links in notes accept only http and https addresses. Link text is plain (no nested styling).
 - Language change re-renders the page in place.
 - The archive is two tabs: Active and Archived.
-- Machine translation is for signed-in users only (2026-11-13). Signed-out visitors see the original text.
+- Machine translation is for signed-in users only. Since 2026-11-15, signed-out visitors cannot reach recipes at all.
 - Passkeys and authenticator codes are blocked for now. Cognito will not require an authenticator code while the passkey setting is "single factor", and a passkey on `*.cloudfront.net` cannot be used on the Cognito sign-in domain. Both need a custom domain shared by the app and the sign-in page. The two settings were tried on 2026-11-13 and reverted.
 - Text size: an A− / A+ control on the list header steps the root font size from 50% to 150%, saved per device (issue #20).
 - Sign-out is an icon (a door with an arrow) at the top right of the list. Visitors see a sign-in icon there.
