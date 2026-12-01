@@ -26,7 +26,7 @@ A personal recipe book for a small group of known users (household, family, frie
 ### 3.2 Import
 
 - **From a URL:** fetch the public page and pre-fill title, ingredients, steps, and a picture. For video descriptions, drop credit, hashtag, and sign-off lines. Fetching blocks private and loopback addresses.
-- **From an image:** the user takes a photo or picks a screenshot; OCR (AWS Textract) turns it into ingredient lines.
+- **From an image:** the user takes a photo or picks a screenshot; optical character recognition (OCR, via AWS Textract) turns it into ingredient lines.
 - Every imported field stays editable. The recipe records where its ingredient list came from: typed, web, or image.
 - Target: a recipe imported and saved in under 30 seconds.
 
@@ -105,11 +105,11 @@ A personal recipe book for a small group of known users (household, family, frie
 ### 4.2 AWS deployment
 
 - Infrastructure as code with SST v3: `sst.aws.SvelteKit` → server on AWS Lambda, static assets on S3, served through CloudFront.
-- Custom domain and TLS certificate through Route 53 and ACM. **Deferred:** no domain has been chosen. The first deployment uses the default CloudFront address; the domain block stays commented in `sst.config.ts` until then.
+- Custom domain and TLS certificate (the certificate that makes HTTPS work) through Route 53 and AWS Certificate Manager (ACM). **Deferred:** no domain has been chosen. The first deployment uses the default CloudFront address; the domain block stays commented in `sst.config.ts` until then.
 - Storage:
   - Recipes, tags, and translation cache: DynamoDB (one table, on-demand billing).
   - Images: private S3 bucket; the app serves them through the server. No signed URLs.
-- The Lambda's IAM role grants Textract `DetectDocumentText`, Translate `TranslateText`, Comprehend `DetectDominantLanguage` (Translate's automatic language detection uses it), and access to the table and bucket — nothing else. No AWS keys in code or environment files.
+- The Lambda's role in AWS Identity and Access Management (IAM) grants Textract `DetectDocumentText`, Translate `TranslateText`, Comprehend `DetectDominantLanguage` (Translate's automatic language detection uses it), and access to the table and bucket — nothing else. No AWS keys in code or environment files.
 - Authentication: Amazon Cognito user pool with admin-created users, enforced in `hooks.server.ts`.
 - AWS Budgets at $10/month: an email at 80% of actual spend and at a forecast of 100%. A budget action at 80% of actual spend attaches a deny-all policy (`StopAppPolicy`) to the server's role, so the app can no longer reach its table, photos, Translate or Textract. Budgets updates spend only a few times a day, so the stop can come hours late.
 
@@ -127,7 +127,7 @@ A personal recipe book for a small group of known users (household, family, frie
 ### 4.5 Build, test and deploy
 
 - GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request: a `check` job (Prettier and ESLint, `vite build`, `svelte-check`, unit tests) and an `e2e` job (Playwright against DynamoDB Local and an S3 emulator, with Java for DynamoDB Local).
-- A `deploy` job runs only on `main`, after both pass, and waits for approval in the `production` environment. It assumes an AWS role through OIDC, with no stored keys, applies data migrations, then runs `sst deploy --stage production`. The deploy job runs only the Vite build; the gates run earlier in CI.
+- A `deploy` job runs only on `main`, after both pass, and waits for approval in the `production` environment. It assumes an AWS role through OpenID Connect (OIDC), with no stored keys, applies data migrations, then runs `sst deploy --stage production`. The deploy job runs only the Vite build; the gates run earlier in CI.
 - A `smoke` job then runs read-only checks on the live site (`scripts/smoke-prod.ts`). It is not a gate.
 - Production needs the `APP_ORIGIN` variable and the `BUDGET_EMAIL` secret set on each deploy. The README describes the manual deploy as a fallback.
 

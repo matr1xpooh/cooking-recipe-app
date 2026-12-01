@@ -67,17 +67,17 @@ flowchart LR
   budget -->|email| owner["Owner's inbox"]
 ```
 
-| Piece                           | What it is for                                                                                           |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| CloudFront                      | The one address the app is served from. Static files come from S3, everything else from the Lambda.      |
-| Lambda (server)                 | Runs the SvelteKit server: pages, the JSON API, sign-in checks, translation and OCR calls.               |
-| DynamoDB                        | One table: recipes, edited translations, cached machine translations, and each user's language.          |
-| S3 (photos)                     | The original photos, in a private bucket. The app reads them through the server.                         |
-| S3 (app files)                  | The built client files, served through CloudFront.                                                       |
-| Cognito                         | Sign-in for the household. Accounts are created by the owner; nobody can sign up.                        |
-| Lambda (invite message)         | Cognito calls it when it invites a user. It writes the email in the language the owner chose (`locale`). |
-| Textract, Translate, Comprehend | Read recipe photos, translate recipe text, and detect the language of text.                              |
-| Budgets                         | Emails the owner at 80% of $10 a month spent, and when the forecast passes 100%.                         |
+| Piece                           | What it is for                                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| CloudFront                      | The one address the app is served from. Static files come from S3, everything else from the Lambda.                        |
+| Lambda (server)                 | Runs the SvelteKit server: pages, the JSON API, sign-in checks, translation and optical character recognition (OCR) calls. |
+| DynamoDB                        | One table: recipes, edited translations, cached machine translations, and each user's language.                            |
+| S3 (photos)                     | The original photos, in a private bucket. The app reads them through the server.                                           |
+| S3 (app files)                  | The built client files, served through CloudFront.                                                                         |
+| Cognito                         | Sign-in for the household. Accounts are created by the owner; nobody can sign up.                                          |
+| Lambda (invite message)         | Cognito calls it when it invites a user. It writes the email in the language the owner chose (`locale`).                   |
+| Textract, Translate, Comprehend | Read recipe photos, translate recipe text, and detect the language of text.                                                |
+| Budgets                         | Emails the owner at 80% of $10 a month spent, and when the forecast passes 100%.                                           |
 
 There is no SES. Cognito sends the invitation emails itself, from its default sender.
 
@@ -210,7 +210,7 @@ The deployment uses SST v3 in `eu-west-1` (Ireland). The server runs on AWS Lamb
 
 **Normal release: push to `main`.** The `deploy` job runs after the `check` and `e2e` jobs pass. It waits for approval in the GitHub `production` environment, then:
 
-1. assumes the `recipes-github-deploy` role through OIDC (no AWS keys are stored in GitHub). The role's ARN is the `AWS_DEPLOY_ROLE_ARN` variable;
+1. assumes the `recipes-github-deploy` role through OpenID Connect (OIDC) (no AWS keys are stored in GitHub). The role's ARN is the `AWS_DEPLOY_ROLE_ARN` variable;
 2. applies pending data migrations: `scripts/migrate.ts up` (see Data migrations below);
 3. runs `npx sst deploy --stage production`, with `APP_ORIGIN` (the `APP_ORIGIN` variable) and `BUDGET_EMAIL` (the `BUDGET_EMAIL` secret) set.
 
@@ -239,7 +239,7 @@ Not yet set up: a custom domain (add the commented `domain` block in `sst.config
 
 - Every page and `/api/**` route needs a session, except the sign-in page, sign-out and static files. Unauthenticated API calls get `401`; pages redirect to `/signin`. Recipes are not readable without signing in.
 - Machine translation needs a session, so translation spend stays with the household.
-- The AWS budget alarm emails at 80% of $10 of actual spend and at a forecast of 100%. At 80% of actual spend, a budget action attaches a deny-all policy to the server's role, which stops the app's AWS calls. To undo it, detach `StopAppPolicy` from the server role in IAM.
+- The AWS budget alarm emails at 80% of $10 of actual spend and at a forecast of 100%. At 80% of actual spend, a budget action attaches a deny-all policy to the server's role, which stops the app's AWS calls. To undo it, detach `StopAppPolicy` from the server role in AWS Identity and Access Management (IAM).
 - Sessions are HMAC-signed httpOnly cookies. The Cognito ID token is checked against the pool's published keys (RS256, issuer, client id, expiry).
 - Sign-in is the app's own email and password form, which sends the password to Cognito's sign-in API over HTTPS (`USER_PASSWORD_AUTH`). Cognito's hosted sign-in pages and the authorization code flow are not used. Accounts with a temporary password are asked for a new one.
 - Sign-out ends the Cognito session too, through the hosted domain's `/logout`.
