@@ -115,7 +115,7 @@ jobs:
 
       # Short-lived credentials for the recipes-github-deploy role, limited to this repo's
       # production environment (see the role's trust policy).
-      - uses: aws-actions/configure-aws-credentials@v5
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: eu-west-1
