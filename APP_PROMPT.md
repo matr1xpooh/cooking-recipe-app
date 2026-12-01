@@ -9,9 +9,9 @@ A personal recipe book for a small group of known users (household, family, frie
 ## 2. Users and access
 
 - 1–10 known users. No public sign-up.
-- Everything needs a signed-in user: pages redirect to sign-in, API routes answer 401. Only the sign-in page, sign-out and static files are open. (Since 2026-11-15; before that, recipes could be read through the link.)
+- Everything needs a signed-in user: pages redirect to sign-in, API routes answer 401. Only the sign-in page, sign-out and static files are open. Recipes are not readable without signing in.
 - Machine translation is for signed-in users only, so translation spend stays with the household.
-- Sign-in is the app's own email and password form, which posts to Cognito's sign-in API (since 2026-11-15; the hosted Cognito pages and the PKCE redirect flow were removed). The session is a signed, httpOnly cookie that lasts 8 hours. Sign-in is by password for now; passkeys and an authenticator code are planned but blocked (see section 7).
+- Sign-in is the app's own email and password form, which posts to Cognito's sign-in API (`USER_PASSWORD_AUTH`). Cognito's hosted pages and the authorization code flow with PKCE are not used. Sign-out also ends the Cognito session, through the hosted domain. The session is a signed, httpOnly cookie that lasts 8 hours. Sign-in is by password for now; passkeys and an authenticator code are planned but blocked (see section 7).
 - All users share one recipe collection.
 
 ## 3. Functionality
@@ -116,7 +116,7 @@ A personal recipe book for a small group of known users (household, family, frie
 ### 4.3 Storage abstraction
 
 - All persistence goes through one interface, `RecipeStore` in `src/lib/server/store.ts`, backed by DynamoDB + S3 everywhere: deployed, local runs (DynamoDB Local and an S3 emulator) and tests. There is no local-file store.
-- The local-file store and its one-off migration script were removed. The migration ran for production on 2026-11-13: 46 recipes, their photos and 2 edited translations.
+- There is no local-file store. All data is on AWS.
 - Data migrations: `src/lib/server/migrations.ts` holds numbered, reversible migrations, recorded in the recipe table. The deploy runs them before `sst deploy`. A release only adds data; the list is empty for now.
 - Usage counts: one record per action (recipe saved or deleted, photo added, translation shown or failed, import failed, sign-in), with the recipe it concerns and no person. Records expire after about 13 months. `scripts/usage-summary.ts` prints them.
 - The machine-translation cache is on the server, in DynamoDB, keyed by a hash of the original text and the target language. A translation is only made once for everyone.
@@ -150,7 +150,7 @@ A personal recipe book for a small group of known users (household, family, frie
 7. **Shopping list** — the recipes it covers, with a remove button for each.
 8. **Cooking mode** — one step at a time, with its notes; "next", "back" and "repeat" by voice where supported.
 
-## 7. Status and decisions (as of 2026-12-01)
+## 7. Status and decisions
 
 See [README.md](README.md) for how to run the app and the current phase table.
 
@@ -160,7 +160,7 @@ See [README.md](README.md) for how to run the app and the current phase table.
 | 2     | Cognito sign-in, per-user rate limits                                                                                                              | Done. Sign-in works on the deployed site                                                                                                       |
 | 3     | PWA: manifest, icons, install page with QR, wake lock, offline reading, sign-out                                                                   | Done. Icons are placeholders                                                                                                                   |
 | 4     | UI gaps: photo capture, list thumbnails, per-item notes, rich text, side-by-side translation edit, language switch speed, tap targets and contrast | Done. Language switch takes about 10 ms; the translated recipe body still waits for the translation service the first time a language is shown |
-| 5     | AWS: SST v3, DynamoDB and S3 storage, migration, budget alarm and stop, per-user language setting, server-side translation cache                   | Deployed to production (eu-west-1) and migrated on 2026-11-13. Per-user language saved on the server                                           |
+| 5     | AWS: SST v3, DynamoDB and S3 storage, migration, budget alarm and stop, per-user language setting, server-side translation cache                   | Deployed to production (eu-west-1). Per-user language saved on the server                                                                      |
 | 6     | Browser tests for the main flows                                                                                                                   | Done: Playwright end-to-end suite in `e2e/`, run in CI                                                                                         |
 | 7     | CI and deploy: GitHub Actions checks, end-to-end tests, approval-gated production deploy, read-only smoke checks                                   | Done. Pushes to `main` deploy after approval                                                                                                   |
 | 8     | Data migrations framework, run before each deploy                                                                                                  | Done. No migrations yet                                                                                                                        |
@@ -176,8 +176,8 @@ Decisions made along the way:
 - Links in notes accept only http and https addresses. Link text is plain (no nested styling).
 - Language change re-renders the page in place.
 - The archive is two tabs: Active and Archived.
-- Machine translation is for signed-in users only. Since 2026-11-15, signed-out visitors cannot reach recipes at all.
-- Passkeys and authenticator codes are blocked for now. Cognito will not require an authenticator code while the passkey setting is "single factor", and a passkey on `*.cloudfront.net` cannot be used on the Cognito sign-in domain. Both need a custom domain shared by the app and the sign-in page. The two settings were tried on 2026-11-13 and reverted.
+- Machine translation is for signed-in users only. Signed-out visitors cannot reach recipes at all.
+- Passkeys and authenticator codes are blocked for now. Cognito will not require an authenticator code while the passkey setting is "single factor", and a passkey on `*.cloudfront.net` cannot be used on the Cognito sign-in domain. Both need a custom domain shared by the app and the sign-in page.
 - Text size: an A− / A+ control on the list header steps the root font size from 50% to 150%, saved per device (issue #20).
 - Sign-out is an icon (a door with an arrow) at the top right of the list. Visitors see a sign-in icon there.
 - Translate's automatic detection can return a language it does not support for short Cyrillic text (for example "cv" for Russian). Such text is retried with Russian as the source language. Any other failure is reported as it is. The retry does not check text length.

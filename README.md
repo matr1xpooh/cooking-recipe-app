@@ -171,7 +171,7 @@ All persistence goes through the `RecipeStore` interface in `src/lib/server/stor
 
 Local runs and the end-to-end tests use the same code against **DynamoDB Local** (AWS's own emulator, a Java program, downloaded once into `.emulators/`) and **s3rver** (an S3 emulator). `scripts/local-stack.ts` starts them and sets the endpoint variables, and points every other AWS service at a closed port, so nothing reaches AWS. The table layout is shared with the deploy (`infra/table.ts`). Java must be installed for the local stack.
 
-Recipes that were kept in a browser before the server store existed are moved to the server by a one-time import in `src/lib/recipes/legacy-local.ts`; nothing is removed from the browser unless every item was saved.
+A browser can still hold recipes from the old local store. `src/lib/recipes/legacy-local.ts` moves them to the server and removes them from the browser, only once every item has been saved.
 
 A guard test (`src/lib/server/guard.spec.ts`) checks that every API route needs a signed-in user and that the store modules read no local files.
 
@@ -223,7 +223,7 @@ The `smoke` job then checks the live site. Concurrent deploys queue; a running d
 1. Sign in to AWS on your machine (`aws login` or your usual profile). Set `BUDGET_EMAIL` to the address the cost alarm should email.
 2. Set the session secret once per stage: `npx sst secret set SessionSecret <at least 32 random characters>`.
 3. First deploy: `npx sst deploy --stage production`. It prints the site URL.
-4. Second deploy, so the sign-in client accepts the site's address: `APP_ORIGIN=<that URL> npx sst deploy --stage production`. The first deploy cannot know the address, so the sign-in callback is a placeholder until this step.
+4. Second deploy, so the sign-in client accepts the site's address: `APP_ORIGIN=<that URL> npx sst deploy --stage production`. Until this step the sign-in callback is a placeholder, because the first deploy cannot know the address.
 5. On a release that ships data migrations, run them before the deploy that depends on them: `npx sst shell --stage production -- tsx scripts/migrate.ts up`. The table only exists after the first deploy.
 6. Invite each user in the language they should get: `npx sst shell --stage production -- tsx scripts/invite-user.ts <email> [en|es|ca|ru]`. Cognito emails them a temporary password and the sign-in and install links, written in that language. They are asked to choose their own password at the first sign-in. Users cannot sign themselves up.
 
@@ -255,7 +255,7 @@ Not yet set up: a custom domain (add the commented `domain` block in `sst.config
 | 2     | Cognito sign-in, rate limits                                                                                                                 | Done; sign-in works on the deployed site                                                                         |
 | 3     | PWA: manifest, icons, install page, wake lock, offline reading, sign-out                                                                     | Done; icons are placeholders                                                                                     |
 | 4     | Photo capture, list thumbnails, per-item notes, rich text, side-by-side translation edit, in-place language switch, tap targets and contrast | Done. The translated recipe body still waits for the translation service the first time a language is shown      |
-| 5     | AWS (SST v3), DynamoDB and S3 storage, migration, budget alarm and stop, per-user language setting                                           | Deployed to production (eu-west-1) and migrated on 2026-11-13. Per-user language saved on the server             |
+| 5     | AWS (SST v3), DynamoDB and S3 storage, migration, budget alarm and stop, per-user language setting                                           | Deployed to production (eu-west-1). Per-user language saved on the server                                        |
 | 6     | Browser tests for the main flows                                                                                                             | Done: Playwright end-to-end suite in `e2e/`, run in CI. The Vitest browser project has only the template example |
 | 7     | CI and deploy: GitHub Actions checks, end-to-end tests, approval-gated production deploy, read-only smoke checks                             | Done. Pushes to `main` deploy after approval                                                                     |
 | 8     | Data migrations framework (`src/lib/server/migrations.ts`), run before each deploy                                                           | Done. No migrations yet                                                                                          |
