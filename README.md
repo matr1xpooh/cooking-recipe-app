@@ -1,32 +1,39 @@
 # Recipes
 
-A personal recipe book, built as a mobile app. Save recipes from videos, web pages or screenshots, keep your own notes and photos with them, cook through them step by step, and build a shopping list from them. Read every recipe in Catalan, Spanish, English or Russian, and share one as text with its photos.
+A personal recipe book, built as a mobile app. Save recipes from videos, web pages or screenshots, keep your own notes and photos with them, cook through them step by step (with voice commands), and build a shopping list from them. Read every recipe in Catalan, Spanish, English or Russian, and share one as text with its photos.
 
 The product brief is in [APP_PROMPT.md](APP_PROMPT.md). It is the standing spec for this repository.
 
 ## What it does
 
 - **Recipes:** create once, then edit in place on the recipe page: the text, each ingredient and step, notes, photos, the source link and start time. Archive, restore and delete; delete asks for confirmation. A video link can carry a start time and opens at that point.
+- **Ingredient lines:** a line can be turned into a section heading, given a tip (the first step can have one), or deleted. Adding ingredients and steps is possible on a recipe with none yet.
+- **Scaling:** set one ingredient's quantity and the rest rescale to match; ×½ and ×2 buttons scale the whole recipe. Amounts keep their written form ("1/2", "1,5"). The scaled amounts are shown on the recipe page, and a recipe added to the shopping list is added at its chosen scale.
+- **Icons:** an emoji at the start of an ingredient line. Picked from a word in the line or typed by hand; the recipe text does not change.
+- **Cooking mode:** one step at a time, with the notes under it. The screen stays awake. Say "next", "back" or "repeat" (in each interface language) to move on, where the browser supports speech recognition.
 - **Duplicates:** a recipe with the same source link, start time and title as an existing one is rejected, and the existing recipe is shown.
 - **Import from a web page or video description:** title, ingredients, steps and a picture are filled in. Credit, hashtag and sign-off lines are dropped. Private and loopback addresses are refused.
 - **Import from a photo:** AWS Textract reads ingredient lines from a screenshot or photo.
 - **Notes:** each ingredient or step can have notes. A line starting with `> ` is a note on the line above it; `> - ` makes it a bullet. Notes take **bold**, _italic_, colours and `[link text](https://...)` links (http and https only). Ingredient lines starting with `# ` are headings.
 - **Photos:** several per recipe, shown as a gallery and as the first picture on each list card. "Take photo" opens the camera on a phone; "Choose photo" opens the library. PNG or JPEG, up to 5 MB, originals kept. Each picture has an "Edit image" menu: read text from it, add more pictures, or remove it.
 - **Sharing:** "Share" on a recipe offers Send and Copy. Send opens the phone's share sheet with the text the page is showing (the translation, your edited one, or the original while "Read original" is on) and the recipe's photos, when there are any. Copy copies the text only.
-- **Tags and search:** built-in tags plus typed ones (up to 10 per recipe, 30 characters each, stored lowercase). Search ignores case and accents. Tag manager merges and removes tags.
+- **Tags and search:** built-in tags plus typed ones (up to 10 per recipe, 30 characters each, stored lowercase), with suggestions taken from the ingredient list. Search ignores case and accents. Tag manager merges and removes tags.
 - **Languages:** Catalan, Spanish, English and Russian for the interface. The choice is saved to your account, so a new browser or phone signed in to the same account opens in the same language. Switching language updates the page in place, without a reload. Recipe content is machine-translated with AWS Translate for signed-in users, cached by a hash of the original text, and can be edited by hand. Edited translations are flagged when the original changes, and can be reset.
+- **Translation fixes:** when a translated ingredient is corrected by hand, the wrong word can be saved as a fix. The fix replaces that word in the original text before translation, for every recipe in that language (`src/lib/recipes/glossary.ts`). The API is `/api/glossary`: list (GET), add (POST) and delete (`DELETE /api/glossary/<id>`).
 - **Recipe list:** the title, the sign-out icon (or sign-in icon) at the top right, languages and text size (A− / A+), links to add a recipe and manage tags, Active and Archived tabs, search, and tag filters folded behind a Filters button. Press and hold a recipe (or Space on it) to select several; the bar then offers Shopping list, Archive or Delete for them, and Done leaves selecting. A recipe screen has "+ Shopping list", and the shopping list shows which recipes it covers, with a remove button for each.
 - **Phone use:** installable to the home screen (PWA), the screen stays awake while a recipe is open, and recipes already viewed open without a connection.
 - **Sign-in:** recipes can be read by anyone with the link (the list, a recipe, its photos and edited translations). Everything else needs a signed-in user: editing, import, photo reading and machine translation. Accounts are created by an administrator in Amazon Cognito; there is no public sign-up. Sign-in is by password for now.
 
-Not yet done, see [Status](#status): passkey and authenticator sign-in (blocked until the app has a custom domain), the browser tests, and the Safari list problem (see [Known issues](#known-issues)).
+Not yet done, see [Status](#status) and [Known issues](#known-issues): passkey and authenticator sign-in (blocked until the app has a custom domain), and the Safari list problem.
 
 ## Stack
 
 - SvelteKit 3 with Svelte 5 (runes), one codebase for the UI and the server API under `src/routes/api/**`.
-- Paraglide JS for the four interface languages (`messages/*.json`).
-- Server-side AWS SDK clients for Textract and Translate.
-- Vitest for unit tests, Playwright (Chromium) for the browser test project.
+- Paraglide JS for the four interface languages (`messages/*.json`). Its generated modules (`src/lib/paraglide`) are built, not committed.
+- Server-side AWS SDK clients for Textract, Translate and Comprehend (through Translate's automatic language detection), plus DynamoDB and S3.
+- SST v3 for the AWS deployment (`sst.config.ts`, `infra/`).
+- Vitest for unit tests, and Playwright for the phone-sized end-to-end tests (`e2e/`).
+- GitHub Actions for CI and the production deploy (`.github/workflows/ci.yml`).
 - Node.js 22.17 or newer. `.npmrc` sets `engine-strict`, so older Node versions refuse to install.
 
 ## Architecture
@@ -113,21 +120,22 @@ AWS credentials for Textract and Translate come from the standard AWS credential
 
 ## Scripts
 
-| Command                                                                                   | What it does                                                                                                                               |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run dev:stack`                                                                       | Development server with the local AWS stack (DynamoDB Local and an S3 emulator), data kept in `.local-data/`. Use this, not `npm run dev`. |
-| `npm run build`                                                                           | Vite build only. The production deploy runs it.                                                                                            |
-| `npm run verify`                                                                          | Lint, type check, unit tests, then the end-to-end tests against the built app. CI runs these gates before every deploy.                    |
-| `npm run preview`                                                                         | Serves the production build locally.                                                                                                       |
-| `npm run check`                                                                           | Type check (svelte-check).                                                                                                                 |
-| `npm run lint`                                                                            | Prettier and ESLint.                                                                                                                       |
-| `npm test`                                                                                | Unit tests (server and client projects).                                                                                                   |
-| `npm run test:e2e:deployed`                                                               | Deploys a throwaway `e2e` stage, runs the same end-to-end tests against it, then removes it. Never touches production.                     |
-| `npx sst shell --stage production -- tsx scripts/invite-user.ts <email> [en\|es\|ca\|ru]` | Invites a user in the chosen language (see Deploying).                                                                                     |
-| `npx sst shell --stage production -- tsx scripts/usage-summary.ts [days]`                 | Prints counts per action and per recipe (see Usage).                                                                                       |
-| `npx sst shell --stage production -- tsx scripts/migrate.ts up`                           | Applies pending data migrations (src/lib/server/migrations.ts). The deploy runs it first.                                                  |
-| `npx sst shell --stage production -- tsx scripts/migrate.ts rollback <id \| none>`        | Undoes applied data migrations after `<id>`, newest first.                                                                                 |
-| `npm run test:e2e`                                                                        | Builds the app and runs the end-to-end tests in a phone-sized browser, on the local stack. Nothing is kept afterwards.                     |
+| Command                                                                                   | What it does                                                                                                                                |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev:stack`                                                                       | Development server with the local AWS stack (DynamoDB Local and an S3 emulator), data kept in `.local-data/`. Use this, not `npm run dev`.  |
+| `npm run build`                                                                           | Vite build only. Generates the Paraglide modules, so it must run before the type check. The production deploy runs it through SST.          |
+| `npm run verify`                                                                          | Lint, type check, unit tests, then the end-to-end tests against the built app. Run it before pushing; CI runs the same gates on every push. |
+| `npm run format`                                                                          | Prettier, writing the files. `.prettierignore` skips the generated Paraglide files.                                                         |
+| `npm run preview`                                                                         | Serves the production build locally.                                                                                                        |
+| `npm run check`                                                                           | Type check (svelte-check).                                                                                                                  |
+| `npm run lint`                                                                            | Prettier and ESLint.                                                                                                                        |
+| `npm test`                                                                                | Unit tests (server and client projects).                                                                                                    |
+| `npm run test:e2e:deployed`                                                               | Deploys a throwaway `e2e` stage, runs the same end-to-end tests against it, then removes it. Never touches production.                      |
+| `npx sst shell --stage production -- tsx scripts/invite-user.ts <email> [en\|es\|ca\|ru]` | Invites a user in the chosen language (see Deploying).                                                                                      |
+| `npx sst shell --stage production -- tsx scripts/usage-summary.ts [days]`                 | Prints counts per action and per recipe (see Usage).                                                                                        |
+| `npx sst shell --stage production -- tsx scripts/migrate.ts up`                           | Applies pending data migrations (src/lib/server/migrations.ts). The deploy runs it first.                                                   |
+| `npx sst shell --stage production -- tsx scripts/migrate.ts rollback <id \| none>`        | Undoes applied data migrations after `<id>`, newest first.                                                                                  |
+| `npm run test:e2e`                                                                        | Builds the app and runs the end-to-end tests in a phone-sized browser, on the local stack. Nothing is kept afterwards.                      |
 
 Before each commit: `npm run check`, `npm run lint` and `npm test` should pass.
 
@@ -137,26 +145,33 @@ Before each commit: `npm run check`, `npm run lint` and `npm test` should pass.
 src/
   hooks.server.ts        sign-in check for every request, language cookie
   routes/
-    recipes/             list, detail and new pages
+    recipes/             list, new recipe, recipe page, cooking mode (recipes/[id]/cook)
+    shopping/            shopping list
     tags/                tag manager
-    api/                 JSON API: recipes, images, import, OCR, translation
+    api/                 JSON API: recipes (with images, lines, translations, import,
+                         OCR, translate), glossary (translation fixes), me/language
     auth/                Cognito sign-in (login, callback, logout)
     signin/, install/    sign-in page and home-screen install page
   service-worker.ts      offline reading: caches the app shell and viewed recipes
   lib/
-    recipes/             model, validation, notes markup, translation, client store
-    server/              storage, sessions, Cognito, rate limits, import, OCR, Translate
+    recipes/             model, validation, notes markup, scaling, cooking steps, voice
+                         commands, ingredient icons, translation fields and fixes, client stores
+    server/              store, migrations, usage counts, sessions, Cognito, rate limits,
+                         import, OCR, Translate
 messages/                interface strings in four languages
 static/                  manifest, icons
+e2e/                     Playwright end-to-end tests (phone-sized)
+scripts/                 local stack, migrations, invitations, usage summary, smoke and e2e runs
+infra/                   the DynamoDB table layout, shared by the deploy and local runs
 ```
 
 ### Storage
 
-All persistence goes through the `RecipeStore` interface in `src/lib/server/store.ts`. Routes never touch the files directly. Two backends:
-
-The one store is AWS: one DynamoDB table for recipes, edited translations, cached machine translations and each user's language, and a private S3 bucket for the original photos. Key layout is in `src/lib/server/aws-store.ts`.
+All persistence goes through the `RecipeStore` interface in `src/lib/server/store.ts`. Routes never touch the files directly. There is one store, on AWS: one DynamoDB table for recipes, edited translations, cached machine translations, each user's language, usage counts and migration records, and a private S3 bucket for the original photos. Key layout is in `src/lib/server/aws-store.ts`.
 
 Local runs and the end-to-end tests use the same code against **DynamoDB Local** (AWS's own emulator, a Java program, downloaded once into `.emulators/`) and **s3rver** (an S3 emulator). `scripts/local-stack.ts` starts them and sets the endpoint variables, and points every other AWS service at a closed port, so nothing reaches AWS. The table layout is shared with the deploy (`infra/table.ts`). Java must be installed for the local stack.
+
+Recipes that were kept in a browser before the server store existed are moved to the server by a one-time import in `src/lib/recipes/legacy-local.ts`; nothing is removed from the browser unless every item was saved.
 
 A guard test (`src/lib/server/guard.spec.ts`) checks that every API route needs a signed-in user and that the store modules read no local files.
 
@@ -172,17 +187,49 @@ npx sst shell --stage production -- tsx scripts/usage-summary.ts 7
 
 Not recorded yet: edits made outside the lines API, cooking, sharing, and adding to the shopping list. Those happen in the browser and need a reporting endpoint.
 
+## Build, tests and CI
+
+**Build.** `npm run build` runs `vite build`. It writes the Paraglide message modules first, which the type check and the unit tests import, so any check run on a clean checkout must build first (CI does this).
+
+**Unit tests.** `npm test` runs Vitest in two projects: `server` (Node, `src/**/*.spec.ts`, with `src/lib/server/test-env.ts` setting up the environment) and `client` (a browser project for `*.svelte.spec.ts` files, run in Chromium). The client project currently holds only the example spec from the Vitest template.
+
+**End-to-end tests.** `e2e/` holds Playwright tests that drive the built app in a phone-sized browser (Pixel 7 viewport). They cover adding and editing recipes, photos, the menu and selection, shopping, scaling, translation and the recipe flow. `npm run test:e2e` builds the app, starts it with `scripts/local-stack.ts` (DynamoDB Local and the S3 emulator, with sign-in and machine translation off), runs the tests and keeps nothing afterwards. `npm run test:e2e:deployed` runs the same tests against the throwaway `e2e` stage (see Deploying).
+
+**Continuous integration.** `.github/workflows/ci.yml` runs on every push to `main` and on every pull request:
+
+| Job      | What it runs                                                                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `check`  | Prettier and ESLint (`npm run lint`), `vite build`, `svelte-check`, Chromium, and the unit tests.                                         |
+| `e2e`    | Java 21 for DynamoDB Local, Chromium, and `npm run test:e2e`. The Playwright report and traces are uploaded when a test fails.            |
+| `deploy` | Only on `main`, after `check` and `e2e` pass, and only after a reviewer approves it in the `production` environment. See Deploying.       |
+| `smoke`  | After the deploy: `scripts/smoke-prod.ts`, a read-only check of the live site. It is not a gate; the deploy is already live when it runs. |
+
 ## Deploying
 
-The deployment uses SST v3 in `eu-west-1` (Ireland). The server runs on AWS Lambda on Node.js 22 (`nodejs22.x` in `sst.config.ts`). It creates the table, the photo bucket, a Cognito user pool with no self sign-up, a sign-in domain, the SvelteKit site on CloudFront and a monthly cost alarm. Nothing deploys unless you run it.
+The deployment uses SST v3 in `eu-west-1` (Ireland). The server runs on AWS Lambda on Node.js 22 (`nodejs22.x` in `sst.config.ts`). It creates the table, the photo bucket, a Cognito user pool with no self sign-up, a sign-in domain, the SvelteKit site on CloudFront and a monthly cost alarm.
+
+**Normal release: push to `main`.** The `deploy` job runs after the `check` and `e2e` jobs pass. It waits for approval in the GitHub `production` environment, then:
+
+1. assumes the `recipes-github-deploy` role through OIDC (no AWS keys are stored in GitHub). The role's ARN is the `AWS_DEPLOY_ROLE_ARN` variable;
+2. applies pending data migrations: `scripts/migrate.ts up` (see Data migrations below);
+3. runs `npx sst deploy --stage production`, with `APP_ORIGIN` (the `APP_ORIGIN` variable) and `BUDGET_EMAIL` (the `BUDGET_EMAIL` secret) set.
+
+The `smoke` job then checks the live site. Concurrent deploys queue; a running deploy is not cancelled. The production deploy runs only `vite build`; lint, type checks and the tests run in the earlier jobs, not again in the deploy.
+
+`APP_ORIGIN` is required on every production deploy, or the sign-in callback and the invitation links point at a placeholder address. Production is `https://dox9mfbva3xj.cloudfront.net`.
+
+**Manual deploy** (first setup, or when CI is unavailable):
 
 1. Sign in to AWS on your machine (`aws login` or your usual profile). Set `BUDGET_EMAIL` to the address the cost alarm should email.
 2. Set the session secret once per stage: `npx sst secret set SessionSecret <at least 32 random characters>`.
 3. First deploy: `npx sst deploy --stage production`. It prints the site URL.
-4. Second deploy, so the sign-in client accepts the site's address: `APP_ORIGIN=<that URL> npx sst deploy --stage production`. (The first deploy cannot know the address, so the sign-in callback is a placeholder until this step.) Production has been deployed with `APP_ORIGIN=https://dox9mfbva3xj.cloudfront.net` and `BUDGET_EMAIL` set. Repeat both variables on every production deploy, or the sign-in callback and the cost alarm email change.
-5. Invite each user in the language they should get: `npx sst shell --stage production -- tsx scripts/invite-user.ts <email> [en|es|ca|ru]`. Cognito emails them a temporary password and the sign-in and install links, written in that language. They are asked to choose their own password at the first sign-in. Users cannot sign themselves up.
+4. Second deploy, so the sign-in client accepts the site's address: `APP_ORIGIN=<that URL> npx sst deploy --stage production`. The first deploy cannot know the address, so the sign-in callback is a placeholder until this step.
+5. On a release that ships data migrations, run them before the deploy that depends on them: `npx sst shell --stage production -- tsx scripts/migrate.ts up`. The table only exists after the first deploy.
+6. Invite each user in the language they should get: `npx sst shell --stage production -- tsx scripts/invite-user.ts <email> [en|es|ca|ru]`. Cognito emails them a temporary password and the sign-in and install links, written in that language. They are asked to choose their own password at the first sign-in. Users cannot sign themselves up.
 
-**Testing the deployed app.** `npm run test:e2e:deployed` deploys the `e2e` stage (its own table, bucket, user pool and site), creates a test user with a random password, runs the same end-to-end tests against the site, then deletes the test user and removes the stage. It sets that stage's `SessionSecret` and a placeholder `YouTubeApiKey`, and turns translation off on it. It needs AWS credentials and creates real resources for the few minutes it runs.
+**Data migrations.** `src/lib/server/migrations.ts` holds numbered data migrations (`0001-name`), each with `up` and `down`. Applied ones are recorded in the recipe table as `MIGRATIONS / APPLIED#<id>`. `up` applies pending ones in order and stops at the first failure. `rollback <id | none>` undoes the ones after `<id>`, newest first. The list is currently empty. Release rule: a release only adds data (new fields, items and indexes); removing or reinterpreting data waits for a later release, once no code reads the old form. Never change or reuse a released id.
+
+**Testing the deployed app.** `npm run test:e2e:deployed` deploys the `e2e` stage (its own table, bucket, user pool and site), creates a test user with a random password, runs the same end-to-end tests against the site, then deletes the test user and removes the stage. It sets that stage's `SessionSecret` and a placeholder `YouTubeApiKey`, and turns translation off on it. It needs AWS credentials and creates real resources for the few minutes it runs. It never touches production.
 
 The Cognito hosted sign-in domain defaults to `recipes-<stage>`. Set `COGNITO_DOMAIN_PREFIX` before the first deploy if that name is taken.
 
@@ -201,14 +248,17 @@ Not yet set up: a custom domain (add the commented `domain` block in `sst.config
 
 ## Status
 
-| Phase | Scope                                                                                                                                        | State                                                                                                       |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 1     | Storage interface                                                                                                                            | Done                                                                                                        |
-| 2     | Cognito sign-in, rate limits                                                                                                                 | Done; sign-in works on the deployed site                                                                    |
-| 3     | PWA: manifest, icons, install page, wake lock, offline reading, sign-out                                                                     | Done; icons are placeholders                                                                                |
-| 4     | Photo capture, list thumbnails, per-item notes, rich text, side-by-side translation edit, in-place language switch, tap targets and contrast | Done. The translated recipe body still waits for the translation service the first time a language is shown |
-| 5     | AWS (SST v3), DynamoDB and S3 storage, migration, budget alarm and stop, per-user language setting                                           | Deployed to production (eu-west-1) and migrated on 2026-11-13. Per-user language saved on the server        |
-| 6     | Browser tests for the main flows                                                                                                             | Not started                                                                                                 |
+| Phase | Scope                                                                                                                                        | State                                                                                                            |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 1     | Storage interface                                                                                                                            | Done                                                                                                             |
+| 2     | Cognito sign-in, rate limits                                                                                                                 | Done; sign-in works on the deployed site                                                                         |
+| 3     | PWA: manifest, icons, install page, wake lock, offline reading, sign-out                                                                     | Done; icons are placeholders                                                                                     |
+| 4     | Photo capture, list thumbnails, per-item notes, rich text, side-by-side translation edit, in-place language switch, tap targets and contrast | Done. The translated recipe body still waits for the translation service the first time a language is shown      |
+| 5     | AWS (SST v3), DynamoDB and S3 storage, migration, budget alarm and stop, per-user language setting                                           | Deployed to production (eu-west-1) and migrated on 2026-11-13. Per-user language saved on the server             |
+| 6     | Browser tests for the main flows                                                                                                             | Done: Playwright end-to-end suite in `e2e/`, run in CI. The Vitest browser project has only the template example |
+| 7     | CI and deploy: GitHub Actions checks, end-to-end tests, approval-gated production deploy, read-only smoke checks                             | Done. Pushes to `main` deploy after approval                                                                     |
+| 8     | Data migrations framework (`src/lib/server/migrations.ts`), run before each deploy                                                           | Done. No migrations yet                                                                                          |
+| 9     | Usage counts per recipe, with a summary script; no person recorded                                                                           | Done. Edits outside the lines API, cooking, sharing and the shopping list are not counted yet                    |
 
 The domain is not chosen yet. The site runs on the default CloudFront address.
 

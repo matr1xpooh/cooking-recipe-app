@@ -79,6 +79,21 @@ A personal recipe book for a small group of known users (household, family, frie
 - Send opens the phone's share sheet with the text the page is showing (the translation, the user's edited translation, or the original while "Read original" is on), and the recipe's photos when there are any.
 - Copy copies the text only.
 
+### 3.10 Cooking mode
+
+- A recipe's cook page shows one step at a time, with the notes written under that step. Notes written before the first step belong to no step, so cooking mode does not show them.
+- The cook can say "next", "back" or "repeat" in each interface language, where the browser supports speech recognition. Accented and plain spellings both count.
+- The screen stays awake while the page is open.
+
+### 3.11 Scaling and icons
+
+- Set one ingredient's quantity and the other amounts rescale to match; ×½ and ×2 scale the whole recipe. Amounts keep their written form ("1/2" stays a fraction, "1,5" keeps its comma). Text around the amounts is untouched.
+- An ingredient line can begin with an icon: typed by the user, imported, or picked from a word in the line. A picked icon is for display only; the recipe text does not change.
+
+### 3.12 Translation fixes
+
+- When a translated ingredient is corrected by hand, the wrong word can be saved as a fix. A fix replaces that word in the original text before the recipe is translated, so it applies to every recipe in that language. A fix can be limited to lines measured by volume or by weight.
+
 ## 4. Architecture (decided)
 
 ### 4.1 Shape
@@ -102,17 +117,26 @@ A personal recipe book for a small group of known users (household, family, frie
 
 - All persistence goes through one interface, `RecipeStore` in `src/lib/server/store.ts`, backed by DynamoDB + S3 everywhere: deployed, local runs (DynamoDB Local and an S3 emulator) and tests. There is no local-file store.
 - The local-file store and its one-off migration script were removed. The migration ran for production on 2026-11-13: 46 recipes, their photos and 2 edited translations.
+- Data migrations: `src/lib/server/migrations.ts` holds numbered, reversible migrations, recorded in the recipe table. The deploy runs them before `sst deploy`. A release only adds data; the list is empty for now.
+- Usage counts: one record per action (recipe saved or deleted, photo added, translation shown or failed, import failed, sign-in), with the recipe it concerns and no person. Records expire after about 13 months. `scripts/usage-summary.ts` prints them.
 - The machine-translation cache is on the server, in DynamoDB, keyed by a hash of the original text and the target language. A translation is only made once for everyone.
 
 ### 4.4 Distribution
 
 - The install link is the app URL. An `/install` page shows a QR code and step-by-step "Add to Home Screen" instructions for iPhone (Safari → Share → Add to Home Screen) and Android (Chrome → menu → Install app). Done: the QR code is made in the browser from the page's own address.
 
+### 4.5 Build, test and deploy
+
+- GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request: a `check` job (Prettier and ESLint, `vite build`, `svelte-check`, unit tests) and an `e2e` job (Playwright against DynamoDB Local and an S3 emulator, with Java for DynamoDB Local).
+- A `deploy` job runs only on `main`, after both pass, and waits for approval in the `production` environment. It assumes an AWS role through OIDC, with no stored keys, applies data migrations, then runs `sst deploy --stage production`. The deploy job runs only the Vite build; the gates run earlier in CI.
+- A `smoke` job then runs read-only checks on the live site (`scripts/smoke-prod.ts`). It is not a gate.
+- Production needs the `APP_ORIGIN` variable and the `BUDGET_EMAIL` secret set on each deploy. The README describes the manual deploy as a fallback.
+
 ## 5. Quality bar
 
 - Development needs Node.js 22.17 or newer; `.npmrc` sets `engine-strict`, so older versions refuse to install.
-- TypeScript strict; `npm run check`, `npm run lint`, and `npm test` pass before each commit.
-- Unit tests for parsing, validation, duplicate detection, tag logic, and translation caching; browser tests for the main flows.
+- TypeScript strict; `npm run check`, `npm run lint`, and `npm test` pass before each commit. `npm run verify` runs the full set, including the end-to-end tests.
+- Unit tests for parsing, validation, duplicate detection, tag logic, scaling, cooking steps, translation caching and migrations; Playwright end-to-end tests in a phone-sized browser for the main flows (`e2e/`).
 - No secrets in the repository.
 
 ## 6. Screens
@@ -124,8 +148,9 @@ A personal recipe book for a small group of known users (household, family, frie
 5. **Tag manager** — list with counts, merge, remove.
 6. **Sign in** and **Install** pages.
 7. **Shopping list** — the recipes it covers, with a remove button for each.
+8. **Cooking mode** — one step at a time, with its notes; "next", "back" and "repeat" by voice where supported.
 
-## 7. Status and decisions (as of 2026-11-26)
+## 7. Status and decisions (as of 2026-12-01)
 
 See [README.md](README.md) for how to run the app and the current phase table.
 
@@ -136,7 +161,11 @@ See [README.md](README.md) for how to run the app and the current phase table.
 | 3     | PWA: manifest, icons, install page with QR, wake lock, offline reading, sign-out                                                                   | Done. Icons are placeholders                                                                                                                   |
 | 4     | UI gaps: photo capture, list thumbnails, per-item notes, rich text, side-by-side translation edit, language switch speed, tap targets and contrast | Done. Language switch takes about 10 ms; the translated recipe body still waits for the translation service the first time a language is shown |
 | 5     | AWS: SST v3, DynamoDB and S3 storage, migration, budget alarm and stop, per-user language setting, server-side translation cache                   | Deployed to production (eu-west-1) and migrated on 2026-11-13. Per-user language saved on the server                                           |
-| 6     | Browser tests for the main flows                                                                                                                   | Not started                                                                                                                                    |
+| 6     | Browser tests for the main flows                                                                                                                   | Done: Playwright end-to-end suite in `e2e/`, run in CI                                                                                         |
+| 7     | CI and deploy: GitHub Actions checks, end-to-end tests, approval-gated production deploy, read-only smoke checks                                   | Done. Pushes to `main` deploy after approval                                                                                                   |
+| 8     | Data migrations framework, run before each deploy                                                                                                  | Done. No migrations yet                                                                                                                        |
+| 9     | Usage counts per recipe, with a summary script; no person recorded                                                                                 | Done. Edits outside the lines API, cooking, sharing and the shopping list are not counted yet                                                  |
+| 10    | Cooking mode with voice commands, scaling, ingredient icons, translation fixes                                                                     | Done                                                                                                                                           |
 
 Decisions made along the way:
 
@@ -151,7 +180,8 @@ Decisions made along the way:
 - Passkeys and authenticator codes are blocked for now. Cognito will not require an authenticator code while the passkey setting is "single factor", and a passkey on `*.cloudfront.net` cannot be used on the Cognito sign-in domain. Both need a custom domain shared by the app and the sign-in page. The two settings were tried on 2026-11-13 and reverted.
 - Text size: an A− / A+ control on the list header steps the root font size from 50% to 150%, saved per device (issue #20).
 - Sign-out is an icon (a door with an arrow) at the top right of the list. Visitors see a sign-in icon there.
-- Short Cyrillic text that Translate cannot detect is retried with Russian as the source language.
-- Deploys need `APP_ORIGIN` (the site address) and `BUDGET_EMAIL` set; see the README.
+- Translate's automatic detection can return a language it does not support for short Cyrillic text (for example "cv" for Russian). Such text is retried with Russian as the source language. Any other failure is reported as it is. The retry does not check text length.
+- Deploys go through CI and need the `APP_ORIGIN` variable and the `BUDGET_EMAIL` secret set; see the README.
+- Pushes to `main` deploy to production only after the checks pass and a reviewer approves the `production` environment. Data migrations run before `sst deploy`, and each release only adds data.
 - Repository hygiene: the README is kept current with each phase. Untracked folders such as `Claude outputs/` are not committed.
 - Known issues are listed in [README.md](README.md#known-issues). Safari does not load the recipe list, and offline reading must keep working. An installed app keeps its old version until the browser swaps it.
