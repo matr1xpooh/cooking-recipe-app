@@ -99,7 +99,7 @@ A personal recipe book for a small group of known users (household, family, frie
 ### 4.1 Shape
 
 - One SvelteKit codebase holds the UI and the server API (`src/routes/api/**`). There is no separate native app and no separate backend service.
-- The app ships to phones as a PWA: users open a URL and choose "Add to Home Screen".
+- The app ships to phones as a Progressive Web App (PWA): an ordinary website that a phone can install to its home screen. Users open the URL and choose "Add to Home Screen". It is not distributed through an app store.
 - Camera access uses `<input type="file" accept="image/*" capture="environment">`.
 
 ### 4.2 AWS deployment
