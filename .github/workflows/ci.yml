@@ -122,6 +122,11 @@ jobs:
 
       # The README requires both on every production deploy: without APP_ORIGIN the sign-in
       # callback and the invitation links point at a placeholder address.
+      # Data changes first. Each release only adds (see src/lib/server/migrations.ts), so the
+      # code that is about to be deployed can read the data, and so can the release before it.
+      - name: Apply data migrations
+        run: npx sst shell --stage production -- tsx scripts/migrate.ts up
+
       - name: Deploy to production
         env:
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}

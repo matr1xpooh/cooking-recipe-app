@@ -125,6 +125,8 @@ AWS credentials for Textract and Translate come from the standard AWS credential
 | `npm run test:e2e:deployed`                                                               | Deploys a throwaway `e2e` stage, runs the same end-to-end tests against it, then removes it. Never touches production.                     |
 | `npx sst shell --stage production -- tsx scripts/invite-user.ts <email> [en\|es\|ca\|ru]` | Invites a user in the chosen language (see Deploying).                                                                                     |
 | `npx sst shell --stage production -- tsx scripts/usage-summary.ts [days]`                 | Prints counts per action and per recipe (see Usage).                                                                                       |
+| `npx sst shell --stage production -- tsx scripts/migrate.ts up`                           | Applies pending data migrations (src/lib/server/migrations.ts). The deploy runs it first.                                                  |
+| `npx sst shell --stage production -- tsx scripts/migrate.ts rollback <id \| none>`        | Undoes applied data migrations after `<id>`, newest first.                                                                                 |
 | `npm run test:e2e`                                                                        | Builds the app and runs the end-to-end tests in a phone-sized browser, on the local stack. Nothing is kept afterwards.                     |
 
 Before each commit: `npm run check`, `npm run lint` and `npm test` should pass.
