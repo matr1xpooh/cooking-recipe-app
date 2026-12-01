@@ -105,7 +105,8 @@ A personal recipe book for a small group of known users (household, family, frie
 ### 4.2 AWS deployment
 
 - Infrastructure as code with SST v3: `sst.aws.SvelteKit` → server on AWS Lambda, static assets on S3, served through CloudFront.
-- Custom domain and TLS certificate (the certificate that makes HTTPS work) through Route 53 and AWS Certificate Manager (ACM). **Deferred:** no domain has been chosen. The first deployment uses the default CloudFront address; the domain block stays commented in `sst.config.ts` until then.
+- The site is served by CloudFront on its default address and certificate. A custom domain needs a TLS certificate (the certificate that makes HTTPS work) from AWS Certificate Manager (ACM), created in us-east-1 because CloudFront requires it there, plus a Route 53 DNS record. **Deferred:** no domain has been chosen; the domain block stays commented in `sst.config.ts` until then.
+- Cognito is not in front of CloudFront. The browser never calls the Cognito domain for sign-in; the server does. The Cognito domain is used only for sign-out. A custom Cognito domain would also need an ACM certificate in us-east-1.
 - Storage:
   - Recipes, tags, and translation cache: DynamoDB (one table, on-demand billing).
   - Images: private S3 bucket; the app serves them through the server. No signed URLs.
@@ -176,7 +177,7 @@ Decisions made along the way:
 - Language change re-renders the page in place.
 - The archive is two tabs: Active and Archived.
 - Machine translation is for signed-in users only. Signed-out visitors cannot reach recipes at all.
-- Passkeys and authenticator codes are blocked for now. Cognito will not require an authenticator code while the passkey setting is "single factor", and a passkey on `*.cloudfront.net` cannot be used on the Cognito sign-in domain. Both need a custom domain shared by the app and the sign-in page.
+- Passkeys and authenticator codes are blocked for now. Cognito will not require an authenticator code while the passkey setting is "single factor", and a passkey on `*.cloudfront.net` cannot be used on the Cognito sign-in domain. Both need a custom domain shared by the app and the sign-in page, which needs an ACM certificate in us-east-1.
 - Text size: an A− / A+ control in the menu steps the root font size through eight steps, from 56% to 168%, default 112%, saved per device (issue #20).
 - Sign-out is an icon (a door with an arrow) in the menu. Signed-out visitors get a "Sign in" link in the same menu.
 - Translate's automatic detection can return a language it does not support for short Cyrillic text (for example "cv" for Russian). Such text is retried with Russian as the source language. Any other failure is reported as it is. The retry does not check text length.

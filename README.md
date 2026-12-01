@@ -233,7 +233,7 @@ The `smoke` job then checks the live site. Concurrent deploys queue; a running d
 
 The Cognito domain defaults to `recipes-<stage>`. Set `COGNITO_DOMAIN_PREFIX` before the first deploy if that name is taken.
 
-Not yet set up: a custom domain (add the commented `domain` block in `sst.config.ts` and set `APP_ORIGIN` to match).
+Not yet set up: a custom domain. The site is served on its default CloudFront address and certificate. A custom domain needs an AWS Certificate Manager (ACM) certificate in us-east-1 and a Route 53 record. Add the commented `domain` block in `sst.config.ts`, then set `APP_ORIGIN` to match. Cognito is not in front of CloudFront; the Cognito domain is used only for sign-out.
 
 ### Security notes
 
@@ -266,5 +266,5 @@ The domain is not chosen yet. The site runs on the default CloudFront address.
 ## Known issues
 
 - **Safari:** the recipe list does not load in Safari ("Service Worker context closed" on reload). Firefox and Chrome work. Not fixed yet; offline reading must keep working.
-- **Passkeys and authenticator codes:** not set up. Cognito will not require an authenticator code while the passkey setting is "single factor", and a passkey on the app's `*.cloudfront.net` address cannot be used on the Cognito sign-in domain. A custom domain shared by the app and the sign-in page is needed first.
+- **Passkeys and authenticator codes:** not set up. Cognito will not require an authenticator code while the passkey setting is "single factor", and a passkey on the app's `*.cloudfront.net` address cannot be used on the Cognito sign-in domain. A custom domain shared by the app and the sign-in page is needed first, with an AWS Certificate Manager (ACM) certificate in us-east-1.
 - **Service worker updates:** an installed app keeps the old version until its browser swaps it. On iPhone, close the app fully and reopen it, or remove and re-add it; on Android, clear the app's storage.
