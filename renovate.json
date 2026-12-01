@@ -1,0 +1,37 @@
+{
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"extends": ["config:recommended"],
+	"packageRules": [
+		{
+			"matchManagers": ["npm", "github-actions"],
+			"matchUpdateTypes": ["minor", "patch"],
+			"automerge": true
+		},
+		{
+			"matchDatasources": ["node-version"],
+			"matchUpdateTypes": ["major"],
+			"automerge": false,
+			"labels": ["runtime-upgrade"]
+		}
+	],
+	"customManagers": [
+		{
+			"customType": "regex",
+			"description": "Lambda runtime in sst.config.ts (nodejs<major>.x)",
+			"managerFilePatterns": ["/^sst\\.config\\.ts$/"],
+			"matchStrings": ["runtime: 'nodejs(?<currentValue>\\d+)\\.x'"],
+			"depNameTemplate": "node",
+			"datasourceTemplate": "node-version",
+			"versioningTemplate": "node"
+		},
+		{
+			"customType": "regex",
+			"description": "Node version used by CI workflow",
+			"managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
+			"matchStrings": ["node-version: '(?<currentValue>\\d+)'"],
+			"depNameTemplate": "node",
+			"datasourceTemplate": "node-version",
+			"versioningTemplate": "node"
+		}
+	]
+}
