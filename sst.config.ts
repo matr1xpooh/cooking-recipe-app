@@ -100,8 +100,8 @@ export default $config({
 		const site = new sst.aws.SvelteKit('Site', {
 			// The table is not linked: linking grants every DynamoDB action. The app is given only the four it uses.
 			link: [bucket, users],
-			// Production builds with npm run build (lint, checks, unit and e2e tests first). The e2e stage
-			// only compiles: its tests run after the deploy, and unit tests are not run post-deploy.
+			// The build is only vite build. The quality gates (lint, types, unit and e2e tests) run in
+			// CI before the deploy job, so the deploy does not repeat them.
 			buildCommand: production ? undefined : 'npx vite build',
 			// AWS retires nodejs20.x; the README asks for Node 22.17 or newer.
 			server: { runtime: 'nodejs22.x' },

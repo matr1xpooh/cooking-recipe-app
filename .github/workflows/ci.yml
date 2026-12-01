@@ -110,18 +110,8 @@ jobs:
           node-version: '22.17'
           cache: npm
 
-      # The production build (npm run build, which SST runs) includes the e2e tests, so it needs
-      # the same Java and Chromium as the e2e job.
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-
       - name: Install dependencies
         run: npm ci
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
 
       # Short-lived credentials for the recipes-github-deploy role, limited to this repo's
       # production environment (see the role's trust policy).
@@ -137,3 +127,27 @@ jobs:
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
           BUDGET_EMAIL: ${{ secrets.BUDGET_EMAIL }}
         run: npx sst deploy --stage production
+
+  smoke:
+    name: Smoke checks on the live site (read-only)
+    # Runs after the production deploy. It signs in as nobody and writes nothing. It is not a
+    # gate: by the time it runs, the deploy is already live.
+    needs: [deploy]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.17'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run smoke checks against the live site
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+        run: npx tsx scripts/smoke-prod.ts
