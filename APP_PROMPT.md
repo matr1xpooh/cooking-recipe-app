@@ -11,7 +11,7 @@ A personal recipe book for a small group of known users (household, family, frie
 - 1–10 known users. No public sign-up.
 - Everything needs a signed-in user: pages redirect to sign-in, API routes answer 401. Only the sign-in page, sign-out and static files are open. Recipes are not readable without signing in.
 - Machine translation is for signed-in users only, so translation spend stays with the household.
-- Sign-in is the app's own email and password form, which posts to Cognito's sign-in API (`USER_PASSWORD_AUTH`). Cognito's hosted pages and the authorization code flow with PKCE are not used. Sign-out also ends the Cognito session, through the hosted domain. The session is a signed, httpOnly cookie that lasts 8 hours. Sign-in is by password for now; passkeys and an authenticator code are planned but blocked (see section 7).
+- Sign-in is the app's own email and password form. The browser posts it to the app's server, and the server calls Cognito's sign-in API (`USER_PASSWORD_AUTH`). The browser never calls Cognito directly. Cognito's hosted pages and the authorization code flow with PKCE are not used. Sign-out also ends the Cognito session, through the hosted domain. The session is a signed, httpOnly cookie that lasts 8 hours. Sign-in is by password for now; passkeys and an authenticator code are planned but blocked (see section 7).
 - All users share one recipe collection.
 
 ## 3. Functionality

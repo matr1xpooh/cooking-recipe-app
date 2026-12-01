@@ -241,7 +241,7 @@ Not yet set up: a custom domain. The site is served on its default CloudFront ad
 - Machine translation needs a session, so translation spend stays with the household.
 - The AWS budget alarm emails at 80% of $10 of actual spend and at a forecast of 100%. At 80% of actual spend, a budget action attaches a deny-all policy to the server's role, which stops the app's AWS calls. To undo it, detach `StopAppPolicy` from the server role in AWS Identity and Access Management (IAM).
 - Sessions are HMAC-signed httpOnly cookies. The Cognito ID token is checked against the pool's published keys (RS256, issuer, client id, expiry).
-- Sign-in is the app's own email and password form, which sends the password to Cognito's sign-in API over HTTPS (`USER_PASSWORD_AUTH`). Cognito's hosted sign-in pages and the authorization code flow are not used. Accounts with a temporary password are asked for a new one.
+- Sign-in is the app's own email and password form. The browser posts it to the app's server over HTTPS, and the server calls Cognito's sign-in API (`USER_PASSWORD_AUTH`). The browser never calls Cognito directly. Cognito's hosted sign-in pages and the authorization code flow are not used. Accounts with a temporary password are asked for a new one.
 - Sign-out ends the Cognito session too, through the hosted domain's `/logout`.
 - The metered endpoints (translate, OCR, import) have a per-user rate limit. This is a safety net per server instance; the AWS budget alarm is the real cost cap.
 - Image uploads are checked for size and for PNG or JPEG content.
