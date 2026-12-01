@@ -134,7 +134,7 @@ A personal recipe book for a small group of known users (household, family, frie
 
 ## 5. Quality bar
 
-- Development needs Node.js 22.17 or newer; `.npmrc` sets `engine-strict`, so older versions refuse to install.
+- Development needs Node.js 24 or newer; the Lambda and CI run Node 24. `.npmrc` sets `engine-strict`.
 - TypeScript strict; `npm run check`, `npm run lint`, and `npm test` pass before each commit. `npm run verify` runs the full set, including the end-to-end tests.
 - Unit tests for parsing, validation, duplicate detection, tag logic, scaling, cooking steps, translation caching and migrations; Playwright end-to-end tests in a phone-sized browser for the main flows (`e2e/`).
 - No secrets in the repository.

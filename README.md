@@ -34,7 +34,7 @@ Not yet done, see [Status](#status) and [Known issues](#known-issues): passkey a
 - SST v3 for the AWS deployment (`sst.config.ts`, `infra/`).
 - Vitest for unit tests, and Playwright for the phone-sized end-to-end tests (`e2e/`).
 - GitHub Actions for CI and the production deploy (`.github/workflows/ci.yml`).
-- Node.js 22.17 or newer. `.npmrc` sets `engine-strict`, so older Node versions refuse to install.
+- Node.js 24 or newer (the Lambda runs `nodejs24.x`, and CI uses Node 24). `.npmrc` sets `engine-strict`.
 
 ## Architecture
 
@@ -240,7 +240,7 @@ Not recorded yet: edits made outside the lines API, cooking, sharing, and adding
 
 ## Deploying
 
-The deployment uses SST v3 in `eu-west-1` (Ireland). The server runs on AWS Lambda on Node.js 22 (`nodejs22.x` in `sst.config.ts`). It creates the table, the photo bucket, a Cognito user pool with no self sign-up, a sign-in domain, the SvelteKit site on CloudFront and a monthly cost alarm.
+The deployment uses SST v3 in `eu-west-1` (Ireland). The server runs on AWS Lambda on Node.js 24 (`nodejs24.x` in `sst.config.ts`). It creates the table, the photo bucket, a Cognito user pool with no self sign-up, a sign-in domain, the SvelteKit site on CloudFront and a monthly cost alarm.
 
 **Normal release: push to `main`.** The `deploy` job runs after the `check` and `e2e` jobs pass. It waits for approval in the GitHub `production` environment, then:
 

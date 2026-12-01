@@ -103,8 +103,8 @@ export default $config({
 			// The build is only vite build. The quality gates (lint, types, unit and e2e tests) run in
 			// CI before the deploy job, so the deploy does not repeat them.
 			buildCommand: production ? undefined : 'npx vite build',
-			// AWS retires nodejs20.x; the README asks for Node 22.17 or newer.
-			server: { runtime: 'nodejs22.x' },
+			// Node.js 24 is the current long-term support release; the README asks for Node 24 or newer.
+			server: { runtime: 'nodejs24.x' },
 			// Textract reads recipe photos; Translate translates recipe text. Both only take
 			// "*" as the resource, so this is the narrowest grant they allow.
 			permissions: [
