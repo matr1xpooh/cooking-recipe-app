@@ -209,6 +209,30 @@ Each time the app loads, it checks the browser for recipes from the old local st
 
 A guard test (`src/lib/server/guard.spec.ts`) checks that every API route needs a signed-in user and that the store modules read no local files.
 
+### Schema
+
+DynamoDB does not enforce a schema. Each item has a partition key `pk` and a sort key `sk`, plus a JSON document in `data` (or plain attributes, for the few items that need them). The shape of that JSON is defined in code: the `Recipe` type in `src/lib/recipes/recipe.ts`, checked and filled in by `src/lib/recipes/validate.ts`.
+
+Item layout, from the header of `src/lib/server/aws-store.ts`:
+
+| Item (`pk` / `sk`)               | Holds                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------- |
+| `RECIPE#<id>` / `META`           | The recipe in `data`. Also indexed by `gsi1` (`RECIPES`, `createdAt`). |
+| `RECIPE#<id>` / `TRANS#<lang>`   | An edited translation in `data`.                                       |
+| `CACHE#<key>` / `TEXT`           | One machine translation, text in `data`.                               |
+| `USER#<sub>` / `PROFILE`         | The user's language, in `language`.                                    |
+| `GLOSSARY` / `RULE#<id>`         | One translation fix, in `data`.                                        |
+| `ACTIVITY#<day>` / `<time>#<id>` | One usage record. Expires through the `expireAt` attribute (TTL).      |
+| `MIGRATIONS` / `APPLIED#<id>`    | A data migration that has been applied.                                |
+
+Photos are not in the table. They are S3 objects at `<recipe id>/<image id>.png` or `.jpg`.
+
+**Where the table is defined.** `infra/table.ts` holds the key and index layout once. The deploy (`sst.config.ts`) and the local emulator (`scripts/local-stack.ts`) both build the table from it, so they cannot drift apart. Adding an index is a change to that file. Changing a primary key needs a new table, and production keeps its table (deletion protection, retained on removal), so plan that as a separate migration rather than an in-place edit.
+
+**Reading old records.** `normalizeRecipe` runs when a recipe is read or saved. It fills in fields that older records lack (for example `source` and `tags`), and turns the old single-screenshot flag into an image. Code that reads records must keep handling every shape already stored, until a migration has rewritten them.
+
+**Changing stored data.** Use a data migration (see Deploying). The release rule applies: a release only adds fields, items and indexes. Removing or reinterpreting a field waits for a later release, after no code reads the old form.
+
 ## Usage
 
 The app counts what happens, per recipe: recipes saved and deleted, photos added, translations shown or failed, imports that failed, and sign-ins. No person is recorded with them, and no recipe content is stored. Records expire after about 13 months.
