@@ -12,12 +12,27 @@ const LEGACY_RECIPES_KEY = 'recipes.v1';
 const LEGACY_IMAGE_DB = 'recipe-images';
 const LEGACY_IMAGE_STORE = 'images';
 
+/**
+ * A recipe from the old local store. Before several photos, a recipe had one screenshot,
+ * recorded as `hasImage: true`; that becomes the image 'legacy', whose photo is kept in the
+ * browser's image store under the recipe's id.
+ */
+export function legacyRecipe(r: Recipe & { hasImage?: unknown }): Recipe {
+	const images =
+		Array.isArray(r.images) && r.images.length > 0
+			? r.images
+			: r.hasImage === true
+				? ['legacy']
+				: [];
+	return normalizeRecipe({ ...r, images });
+}
+
 function readLegacyRecipes(): Recipe[] {
 	const raw = localStorage.getItem(LEGACY_RECIPES_KEY);
 	if (raw === null) return [];
 	try {
 		const parsed: unknown = JSON.parse(raw);
-		return Array.isArray(parsed) ? parsed.filter(isRecipe).map(normalizeRecipe) : [];
+		return Array.isArray(parsed) ? parsed.filter(isRecipe).map(legacyRecipe) : [];
 	} catch {
 		return [];
 	}

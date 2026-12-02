@@ -26,7 +26,6 @@ export function isRecipe(value: unknown): value is Recipe {
 		(r.notes === undefined || typeof r.notes === 'string') &&
 		(r.images === undefined ||
 			(Array.isArray(r.images) && r.images.every((i) => typeof i === 'string'))) &&
-		(r.hasImage === undefined || typeof r.hasImage === 'boolean') &&
 		(r.source === undefined || isIngredientSource(r.source)) &&
 		(r.tags === undefined ||
 			(Array.isArray(r.tags) && r.tags.every((t) => typeof t === 'string'))) &&
@@ -47,16 +46,15 @@ function tagsOf(r: { tags?: unknown; category?: unknown }): Tag[] {
 	return isBuiltInTag(r.category) ? [r.category] : [];
 }
 
-/** Image ids from a stored recipe. A recipe with the old single screenshot gets it as image 'legacy'. */
-function imagesOf(r: { images?: unknown; hasImage?: unknown }): string[] {
-	if (Array.isArray(r.images))
-		return r.images.filter(
-			(i): i is string => typeof i === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(i)
-		);
-	return r.hasImage === true ? ['legacy'] : [];
+/** Image ids from a stored recipe: the ones that are well-formed. */
+function imagesOf(r: { images?: unknown }): string[] {
+	if (!Array.isArray(r.images)) return [];
+	return r.images.filter(
+		(i): i is string => typeof i === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(i)
+	);
 }
 
-export function normalizeRecipe(r: Recipe & { category?: unknown; hasImage?: unknown }): Recipe {
+export function normalizeRecipe(r: Recipe & { category?: unknown }): Recipe {
 	const images = imagesOf(r);
 	const source: IngredientSource = isIngredientSource(r.source)
 		? r.source
