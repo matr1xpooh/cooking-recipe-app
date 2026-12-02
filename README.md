@@ -229,7 +229,7 @@ Photos are not in the table. They are S3 objects at `<recipe id>/<image id>.png`
 
 **Where the table is defined.** `infra/table.ts` holds the key and index layout once. The deploy (`sst.config.ts`) and the local emulator (`scripts/local-stack.ts`) both build the table from it, so they cannot drift apart. Adding an index is a change to that file. Changing a primary key needs a new table, and production keeps its table (deletion protection, retained on removal), so plan that as a separate migration rather than an in-place edit.
 
-**Reading old records.** `normalizeRecipe` runs when a recipe is read or saved. It fills in fields that older records lack (for example `source` and `tags`), and turns the old single-screenshot flag into an image. Code that reads records must keep handling every shape already stored, until a migration has rewritten them.
+**Reading old records.** `normalizeRecipe` runs when a recipe is read or saved. It fills in fields that older records lack (for example `source` and `tags`). The old single-screenshot flag (`hasImage`) is gone from the server code; the browser's old local store converts it when it is moved (see the paragraph above). Code that reads records must keep handling every shape already stored, until a migration has rewritten them.
 
 **Changing stored data.** Use a data migration (see Deploying). The release rule applies: a release only adds fields, items and indexes. Removing or reinterpreting a field waits for a later release, after no code reads the old form.
 
