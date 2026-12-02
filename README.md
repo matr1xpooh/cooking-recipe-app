@@ -7,7 +7,7 @@ The product brief is in [APP_PROMPT.md](APP_PROMPT.md). It is the standing spec 
 ## What it does
 
 - **Recipes:** create once, then edit in place on the recipe page: the text, each ingredient and step, notes, photos, the source link and start time. Archive, restore and delete; delete asks for confirmation. A video link can carry a start time and opens at that point.
-- **Ingredient lines:** a line can be turned into a section heading, given a tip (the first step can have one), or deleted. Adding ingredients and steps is possible on a recipe with none yet.
+- **Ingredient lines:** a line can be turned into a section heading, given a tip (the first step can have one), or deleted. Adding ingredients and steps works on a recipe with none.
 - **Scaling:** set one ingredient's quantity and the rest rescale to match; ×½ and ×2 buttons scale the whole recipe. Amounts keep their written form ("1/2", "1,5"). The scaled amounts are shown on the recipe page, and a recipe added to the shopping list is added at its chosen scale.
 - **Icons:** an emoji at the start of an ingredient line. Picked from a word in the line or typed by hand; the recipe text does not change.
 - **Cooking mode:** one step at a time, with the notes under it. The screen stays awake. Say "next", "back" or "repeat" (in each interface language) to move on, where the browser supports speech recognition.
@@ -22,9 +22,7 @@ The product brief is in [APP_PROMPT.md](APP_PROMPT.md). It is the standing spec 
 - **Translation fixes:** when a translated ingredient is corrected by hand, the wrong word can be saved as a fix. The fix replaces that word in the original text before translation, for every recipe in that language (`src/lib/recipes/glossary.ts`). The API is `/api/glossary`: list (GET), add (POST) and delete (`DELETE /api/glossary/<id>`).
 - **Recipe list:** the title and a menu at the top right holding the languages, text size (A− / A+) and sign-out, links to add a recipe and manage tags, Active and Archived tabs, search, and tag filters folded behind a Filters button. Press and hold a recipe (or Space on it) to select several; the bar then offers Shopping list, Archive or Delete for them, and Done leaves selecting. A recipe screen has "+ Shopping list", and the shopping list shows which recipes it covers, with a remove button for each.
 - **Phone use:** installable to the home screen as a Progressive Web App (PWA: a website that installs like an app, with no app store), the screen stays awake while a recipe is open, and recipes already viewed open without a connection.
-- **Sign-in:** every page and API route needs a signed-in user. A signed-out visit goes to the sign-in form and returns to the page after signing in. Accounts are created by an administrator in Amazon Cognito; there is no public sign-up. Sign-in is by password for now, with the app's own form.
-
-Not yet done, see [Status](#status) and [Known issues](#known-issues): passkey and authenticator sign-in (blocked until the app has a custom domain), and the Safari list problem.
+- **Sign-in:** every page and API route needs a signed-in user. A signed-out visit goes to the sign-in form and returns to the page after signing in. Accounts are created by an administrator in Amazon Cognito; there is no public sign-up. Sign-in is by password.
 
 ## Stack
 
@@ -84,7 +82,7 @@ There is no SES. Cognito sends the invitation emails itself, from its default se
 
 Locally, the same code talks to DynamoDB Local and an S3 emulator instead of AWS. See [Storage](#storage).
 
-The site has no custom domain yet, so CloudFront serves it on its default address with its default certificate. Nothing in AWS Certificate Manager (ACM) is in use. A custom domain would need an ACM certificate in us-east-1 and a Route 53 record.
+The site is served by CloudFront on its default address and certificate. A custom domain needs an AWS Certificate Manager (ACM) certificate in us-east-1 and a Route 53 record.
 
 ### Sign-in
 
@@ -205,7 +203,7 @@ All persistence goes through the `RecipeStore` interface in `src/lib/server/stor
 
 Local runs and the end-to-end tests use the same code against **DynamoDB Local** (AWS's own emulator, a Java program, downloaded once into `.emulators/`) and **s3rver** (an S3 emulator). `scripts/local-stack.ts` starts them and sets the endpoint variables, and points every other AWS service at a closed port, so nothing reaches AWS. The table layout is shared with the deploy (`infra/table.ts`). Java must be installed for the local stack.
 
-Each time the app loads, it checks the browser for recipes from the old local store (`src/lib/recipes/legacy-local.ts`, called from `store.svelte.ts`). Any that are not on the server yet are uploaded, with their photo. The browser copy is removed only after every item is confirmed on the server. When the browser has no old data, the check does nothing.
+Each time the app loads, it checks the browser for recipes from the old local store (`src/lib/recipes/legacy-local.ts`, called from `store.svelte.ts`). Any that are not on the server are uploaded, with their photo. The browser copy is removed only after every item is confirmed on the server. When the browser has no old data, the check does nothing.
 
 A guard test (`src/lib/server/guard.spec.ts`) checks that every API route needs a signed-in user and that the store modules read no local files.
 
@@ -243,13 +241,13 @@ Print the last week (or any number of days). It shows totals, and counts per rec
 npx sst shell --stage production -- tsx scripts/usage-summary.ts 7
 ```
 
-Not recorded yet: edits made outside the lines API, cooking, sharing, and adding to the shopping list. Those happen in the browser and need a reporting endpoint.
+Not recorded: edits made outside the lines API, cooking, sharing, and adding to the shopping list. These happen in the browser and would need a reporting endpoint.
 
 ## Build, tests and CI
 
 **Build.** `npm run build` runs `vite build`. It writes the Paraglide message modules first, which the type check and the unit tests import, so any check run on a clean checkout must build first (CI does this).
 
-**Unit tests.** `npm test` runs Vitest in two projects: `server` (Node, `src/**/*.spec.ts`, with `src/lib/server/test-env.ts` setting up the environment) and `client` (a browser project for `*.svelte.spec.ts` files, run in Chromium). The client project currently holds only the example spec from the Vitest template.
+**Unit tests.** `npm test` runs Vitest in two projects: `server` (Node, `src/**/*.spec.ts`, with `src/lib/server/test-env.ts` setting up the environment) and `client` (a browser project for `*.svelte.spec.ts` files, run in Chromium). The client project holds only the Vitest template example.
 
 **End-to-end tests.** `e2e/` holds Playwright tests that drive the built app in a phone-sized browser (Pixel 7 viewport). They cover adding and editing recipes, photos, the menu and selection, shopping, scaling, translation and the recipe flow. `npm run test:e2e` builds the app, starts it with `scripts/local-stack.ts` (DynamoDB Local and the S3 emulator, with sign-in and machine translation off), runs the tests and keeps nothing afterwards. `npm run test:e2e:deployed` runs the same tests against the throwaway `e2e` stage (see Deploying).
 
@@ -285,13 +283,13 @@ The `smoke` job then checks the live site. Concurrent deploys are queued. The pr
 5. On a release that ships data migrations, run them before the deploy that depends on them: `npx sst shell --stage production -- tsx scripts/migrate.ts up`. The table only exists after the first deploy.
 6. Invite each user in the language they should get: `npx sst shell --stage production -- tsx scripts/invite-user.ts <email> [en|es|ca|ru]`. Cognito emails them a temporary password and the sign-in and install links, written in that language. They are asked to choose their own password at the first sign-in. Users cannot sign themselves up.
 
-**Data migrations.** `src/lib/server/migrations.ts` holds numbered data migrations (`0001-name`), each with `up` and `down`. Applied ones are recorded in the recipe table as `MIGRATIONS / APPLIED#<id>`. `up` applies pending ones in order and stops at the first failure. `rollback <id | none>` undoes the ones after `<id>`, newest first. The list is currently empty. Release rule: a release only adds data (new fields, items and indexes); removing or reinterpreting data waits for a later release, once no code reads the old form. Never change or reuse a released id.
+**Data migrations.** `src/lib/server/migrations.ts` holds numbered data migrations (`0001-name`), each with `up` and `down`. Applied ones are recorded in the recipe table as `MIGRATIONS / APPLIED#<id>`. `up` applies pending ones in order and stops at the first failure. `rollback <id | none>` undoes the ones after `<id>`, newest first. Release rule: a release only adds data (new fields, items and indexes); removing or reinterpreting data waits for a later release, once no code reads the old form. Never change or reuse a released id.
 
 **Testing the deployed app.** `npm run test:e2e:deployed` deploys the `e2e` stage (its own table, bucket, user pool and site), creates a test user with a random password, runs the same end-to-end tests against the site, then deletes the test user and removes the stage. It sets that stage's `SessionSecret` and a placeholder `YouTubeApiKey`, and turns translation off on it. It needs AWS credentials and creates real resources for the few minutes it runs. It never touches production.
 
 The Cognito domain defaults to `recipes-<stage>`. Set `COGNITO_DOMAIN_PREFIX` before the first deploy if that name is taken.
 
-Not yet set up: a custom domain. The site is served on its default CloudFront address and certificate. A custom domain needs an AWS Certificate Manager (ACM) certificate in us-east-1 and a Route 53 record. Add the commented `domain` block in `sst.config.ts`, then set `APP_ORIGIN` to match. Cognito is not in front of CloudFront; the Cognito domain is used only for sign-out.
+Custom domain: add the commented `domain` block in `sst.config.ts`, then set `APP_ORIGIN` to match.
 
 ### Security notes
 
@@ -305,24 +303,8 @@ Not yet set up: a custom domain. The site is served on its default CloudFront ad
 - Image uploads are checked for size and for PNG or JPEG content.
 - Recipe text is shown as text, never as HTML. Notes use a small markup subset (`src/lib/recipes/notes.ts`).
 
-## Status
-
-| Phase | Scope                                                                                                                                        | State                                                                                                            |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| 1     | Storage interface                                                                                                                            | Done                                                                                                             |
-| 2     | Cognito sign-in, rate limits                                                                                                                 | Done; sign-in works on the deployed site                                                                         |
-| 3     | Progressive Web App (PWA): manifest, icons, install page, wake lock, offline reading, sign-out                                               | Done; the app icon is the dumpling design                                                                        |
-| 4     | Photo capture, list thumbnails, per-item notes, rich text, side-by-side translation edit, in-place language switch, tap targets and contrast | Done. The translated recipe body still waits for the translation service the first time a language is shown      |
-| 5     | AWS (SST v3), DynamoDB and S3 storage, migration, budget alarm and stop, per-user language setting                                           | Deployed to production (eu-west-1). Per-user language saved on the server                                        |
-| 6     | Browser tests for the main flows                                                                                                             | Done: Playwright end-to-end suite in `e2e/`, run in CI. The Vitest browser project has only the template example |
-| 7     | CI and deploy: GitHub Actions checks, end-to-end tests, approval-gated production deploy, read-only smoke checks                             | Done. Pushes to `main` deploy after approval                                                                     |
-| 8     | Data migrations framework (`src/lib/server/migrations.ts`), run before each deploy                                                           | Done. No migrations yet                                                                                          |
-| 9     | Usage counts per recipe, with a summary script; no person recorded                                                                           | Done. Edits outside the lines API, cooking, sharing and the shopping list are not counted yet                    |
-
-The domain is not chosen yet. The site runs on the default CloudFront address.
-
 ## Known issues
 
-- **Safari:** the recipe list does not load in Safari ("Service Worker context closed" on reload). Firefox and Chrome work. Not fixed yet; offline reading must keep working.
+- **Safari:** the recipe list does not load in Safari ("Service Worker context closed" on reload). Offline reading must keep working.
 - **Passkeys and authenticator codes:** not set up. Cognito will not require an authenticator code while the passkey setting is "single factor", and a passkey on the app's `*.cloudfront.net` address cannot be used on the Cognito sign-in domain. A custom domain shared by the app and the sign-in page is needed first, with an AWS Certificate Manager (ACM) certificate in us-east-1.
 - **Service worker updates:** an installed app keeps the old version until its browser swaps it. On iPhone, close the app fully and reopen it, or remove and re-add it; on Android, clear the app's storage.
