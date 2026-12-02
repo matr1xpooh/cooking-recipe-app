@@ -272,7 +272,7 @@ The deployment uses SST v3 in `eu-west-1` (Ireland). The server runs on AWS Lamb
 2. applies pending data migrations: `scripts/migrate.ts up` (see Data migrations below);
 3. runs `npx sst deploy --stage production`, with `APP_ORIGIN` (the `APP_ORIGIN` variable) and `BUDGET_EMAIL` (the `BUDGET_EMAIL` secret) set.
 
-The `smoke` job then checks the live site. Concurrent deploys queue; a running deploy is not cancelled. The production deploy runs only `vite build`; lint, type checks and the tests run in the earlier jobs, not again in the deploy.
+The `smoke` job then checks the live site. Concurrent deploys are queued. The production deploy runs only `vite build`; lint, type checks and the tests run in the earlier jobs, not again in the deploy.
 
 `APP_ORIGIN` is required on every production deploy, or the sign-in callback and the invitation links point at a placeholder address. Production is `https://dox9mfbva3xj.cloudfront.net`.
 
