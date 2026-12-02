@@ -205,7 +205,7 @@ All persistence goes through the `RecipeStore` interface in `src/lib/server/stor
 
 Local runs and the end-to-end tests use the same code against **DynamoDB Local** (AWS's own emulator, a Java program, downloaded once into `.emulators/`) and **s3rver** (an S3 emulator). `scripts/local-stack.ts` starts them and sets the endpoint variables, and points every other AWS service at a closed port, so nothing reaches AWS. The table layout is shared with the deploy (`infra/table.ts`). Java must be installed for the local stack.
 
-A browser can still hold recipes from the old local store. `src/lib/recipes/legacy-local.ts` moves them to the server and removes them from the browser, only once every item has been saved.
+Each time the app loads, it checks the browser for recipes from the old local store (`src/lib/recipes/legacy-local.ts`, called from `store.svelte.ts`). Any that are not on the server yet are uploaded, with their photo. The browser copy is removed only after every item is confirmed on the server. When the browser has no old data, the check does nothing.
 
 A guard test (`src/lib/server/guard.spec.ts`) checks that every API route needs a signed-in user and that the store modules read no local files.
 
