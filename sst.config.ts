@@ -10,6 +10,7 @@
  *   APP_ORIGIN     the site's address, e.g. https://d123.cloudfront.net, once known
  *                  (see "Two-step first deploy" below)
  *   COGNITO_DOMAIN_PREFIX  optional; the sign-in domain prefix, default recipes-<stage>
+ *   ADMIN_EMAILS   the owner's sign-in email(s), comma-separated; only they can make invitation links (/invite)
  * And one SST secret, set once per stage: `npx sst secret set SessionSecret <32+ chars>`
  */
 
@@ -29,6 +30,10 @@ export default $config({
 		const { tableLayout } = await import('./infra/table');
 		const region = 'eu-west-1';
 		const production = $app.stage === 'production';
+		// Without this list no one could make invitation links, and a deploy would quietly remove that right.
+		if (production && !process.env.ADMIN_EMAILS) {
+			throw new Error('ADMIN_EMAILS must be set to deploy production');
+		}
 
 		// Two-step first deploy. The Cognito client must list the site's own callback
 		// address, but that address only exists after the site is created, which needs the
@@ -47,7 +52,8 @@ export default $config({
 		});
 		const bucket = new sst.aws.Bucket('Images');
 
-		// Sign-in. Accounts are created by the owner in the console; nobody can sign up.
+		// Sign-in. Nobody signs up on their own: the owner makes accounts (scripts/invite-user.ts), or
+		// friends create theirs from an invitation link the owner sends (/invite, /join/<token>).
 		const users = new sst.aws.CognitoUserPool('Users', {
 			usernames: ['email'],
 			// The invitation email is written in the language the admin picks (the user's locale).
@@ -97,6 +103,8 @@ export default $config({
 		// YouTube Data API key, for reading video descriptions. Set with `npx sst secret set YouTubeApiKey <key>`.
 		const youtubeApiKey = new sst.Secret('YouTubeApiKey');
 
+		const accountId = aws.getCallerIdentityOutput().accountId;
+
 		const site = new sst.aws.SvelteKit('Site', {
 			// The table is not linked: linking grants every DynamoDB action. The app is given only the four it uses.
 			link: [bucket, users],
@@ -120,11 +128,23 @@ export default $config({
 				{ actions: ['textract:DetectDocumentText'], resources: ['*'] },
 				// Translate detects each text's language with Comprehend when the source is "auto".
 				{ actions: ['translate:TranslateText'], resources: ['*'] },
-				{ actions: ['comprehend:DetectDominantLanguage'], resources: ['*'] }
+				{ actions: ['comprehend:DetectDominantLanguage'], resources: ['*'] },
+				// Creates a friend's account from an invitation link, with the password they chose. Only this
+				// pool; the invitation mail is suppressed, so Cognito sends no email.
+				{
+					actions: [
+						'cognito-idp:AdminCreateUser',
+						'cognito-idp:AdminSetUserPassword',
+						'cognito-idp:AdminDeleteUser'
+					],
+					resources: [$interpolate`arn:aws:cognito-idp:${region}:${accountId}:userpool/${users.id}`]
+				}
 			],
 			environment: {
 				TABLE_NAME: table.name,
 				BUCKET_NAME: bucket.name,
+				USER_POOL_ID: users.id,
+				ADMIN_EMAILS: process.env.ADMIN_EMAILS ?? '',
 				COGNITO_ISSUER: $interpolate`https://cognito-idp.${region}.amazonaws.com/${users.id}`,
 				COGNITO_DOMAIN: `https://${prefix}.auth.${region}.amazoncognito.com`,
 				COGNITO_CLIENT_ID: client.id,
@@ -179,7 +199,6 @@ export default $config({
 					Statement: [{ Effect: 'Deny', Action: '*', Resource: '*' }]
 				})
 			});
-			const accountId = aws.getCallerIdentityOutput().accountId;
 			// The role AWS Budgets assumes to attach that policy, and nothing more.
 			const actionRole = new aws.iam.Role('BudgetActionRole', {
 				assumeRolePolicy: $jsonStringify({

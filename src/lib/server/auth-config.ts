@@ -29,6 +29,11 @@ export function cognitoConfig(): CognitoConfig {
 	};
 }
 
+/** The Cognito user pool's id, for creating accounts from invitation links. */
+export function userPoolId(): string {
+	return required('USER_POOL_ID');
+}
+
 export function sessionSecret(): string {
 	const secret = required('SESSION_SECRET');
 	if (secret.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters');

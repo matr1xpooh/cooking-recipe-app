@@ -25,7 +25,6 @@
 		"test:e2e:deployed": "tsx scripts/e2e-deployed.ts"
 	},
 	"devDependencies": {
-		"@aws-sdk/client-cognito-identity-provider": "^3.1178.0",
 		"@eslint/js": "^10.0.1",
 		"@inlang/paraglide-js": "^2.18.2",
 		"@playwright/test": "^1.65.0",
@@ -57,6 +56,7 @@
 		"vitest-browser-svelte": "^2.1.1"
 	},
 	"dependencies": {
+		"@aws-sdk/client-cognito-identity-provider": "^3.1178.0",
 		"@aws-sdk/client-dynamodb": "^3.1168.0",
 		"@aws-sdk/client-s3": "^3.1168.0",
 		"@aws-sdk/client-textract": "^3.1164.0",

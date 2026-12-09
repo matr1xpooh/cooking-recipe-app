@@ -131,6 +131,7 @@ jobs:
         env:
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
           BUDGET_EMAIL: ${{ secrets.BUDGET_EMAIL }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
         run: npx sst deploy --stage production
 
   smoke:

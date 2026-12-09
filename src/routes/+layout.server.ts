@@ -1,5 +1,6 @@
 import type { LayoutServerLoad } from './$types';
 import { authDisabled } from '#lib/server/auth-config.js';
+import { canInvite } from '#lib/server/invite.js';
 
 /**
  * Whether the header shows a sign-out button, and whether the pages show editing controls:
@@ -10,5 +11,10 @@ import { authDisabled } from '#lib/server/auth-config.js';
 export const load: LayoutServerLoad = ({ locals, depends }) => {
 	depends('app:session');
 	const signedIn = authDisabled() || locals.user !== null;
-	return { showSignOut: !authDisabled() && locals.user !== null, signedIn };
+	return {
+		showSignOut: !authDisabled() && locals.user !== null,
+		signedIn,
+		// Whether the menu offers "Invite a friend" (the admin, or everyone with auth off).
+		isAdmin: canInvite(locals.user)
+	};
 };

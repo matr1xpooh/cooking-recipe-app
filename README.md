@@ -22,7 +22,7 @@ The product brief is in [APP_PROMPT.md](APP_PROMPT.md). It is the standing spec 
 - **Translation fixes:** when a translated ingredient is corrected by hand, the wrong word can be saved as a fix. The fix replaces that word in the original text before translation, for every recipe in that language (`src/lib/recipes/glossary.ts`). The API is `/api/glossary`: list (GET), add (POST) and delete (`DELETE /api/glossary/<id>`).
 - **Recipe list:** the title and a menu at the top right holding the languages, text size (A− / A+) and sign-out, links to add a recipe and manage tags, Active and Archived tabs, search, and tag filters folded behind a Filters button. Press and hold a recipe (or Space on it) to select several; the bar then offers Shopping list, Archive or Delete for them, and Done leaves selecting. A recipe screen has "+ Shopping list", and the shopping list shows which recipes it covers, with a remove button for each.
 - **Phone use:** installable to the home screen as a Progressive Web App (PWA: a website that installs like an app, with no app store), the screen stays awake while a recipe is open, and recipes already viewed open without a connection.
-- **Sign-in:** every page and API route needs a signed-in user. A signed-out visit goes to the sign-in form and returns to the page after signing in. Accounts are created by an administrator in Amazon Cognito; there is no public sign-up. Sign-in is by password.
+- **Sign-in:** every page and API route needs a signed-in user. A signed-out visit goes to the sign-in form and returns to the page after signing in. Accounts are made by the owner: each friend gets a one-time invitation link from the owner (see **Invite a friend** in the menu), or the owner creates the account in Amazon Cognito. There is no public sign-up. Sign-in is by password.
 
 ## Stack
 
@@ -66,17 +66,18 @@ flowchart LR
   budget -->|email| owner["Owner's inbox"]
 ```
 
-| Piece                           | What it is for                                                                                                             |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| CloudFront                      | The one address the app is served from. Static files come from S3, everything else from the Lambda.                        |
-| Lambda (server)                 | Runs the SvelteKit server: pages, the JSON API, sign-in checks, translation and optical character recognition (OCR) calls. |
-| DynamoDB                        | One table: recipes, edited translations, cached machine translations, and each user's language.                            |
-| S3 (photos)                     | The original photos, in a private bucket. The app reads them through the server.                                           |
-| S3 (app files)                  | The built client files, served through CloudFront.                                                                         |
-| Cognito                         | Sign-in for the household. Accounts are created by the owner; nobody can sign up.                                          |
-| Lambda (invite message)         | Cognito calls it when it invites a user. It writes the email in the language the owner chose (`locale`).                   |
-| Textract, Translate, Comprehend | Read recipe photos, translate recipe text, and detect the language of text.                                                |
-| Budgets                         | Emails the owner at 80% of $10 a month spent, and when the forecast passes 100%.                                           |
+| Piece                                         | What it is for                                                                                                                                                                                              |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CloudFront                                    | The one address the app is served from. Static files come from S3, everything else from the Lambda.                                                                                                         |
+| Lambda (server)                               | Runs the SvelteKit server: pages, the JSON API, sign-in checks, translation and optical character recognition (OCR) calls.                                                                                  |
+| DynamoDB                                      | One table: recipes, edited translations, cached machine translations, and each user's language.                                                                                                             |
+| S3 (photos)                                   | The original photos, in a private bucket. The app reads them through the server.                                                                                                                            |
+| S3 (app files)                                | The built client files, served through CloudFront.                                                                                                                                                          |
+| Cognito                                       | Sign-in for the household. Accounts are made by the owner, from an invitation link or by script; nobody can sign up.                                                                                        |
+| Lambda (invite message)                       | Cognito calls it when it invites a user. It writes the email in the language the owner chose (`locale`).                                                                                                    |
+| Invitation links (`/invite`, `/join/<token>`) | The owner's one-time link for a friend, valid for a week. The table keeps a hash of the link's token, not the token. The server creates the friend's account with Cognito's admin API, so no email is sent. |
+| Textract, Translate, Comprehend               | Read recipe photos, translate recipe text, and detect the language of text.                                                                                                                                 |
+| Budgets                                       | Emails the owner at 80% of $10 a month spent, and when the forecast passes 100%.                                                                                                                            |
 
 There is no SES. Cognito sends the invitation emails itself, from its default sender.
 
@@ -268,20 +269,22 @@ The deployment uses SST v3 in `eu-west-1` (Ireland). The server runs on AWS Lamb
 
 1. assumes the `recipes-github-deploy` role through OpenID Connect (OIDC) (no AWS keys are stored in GitHub). The role's ARN is the `AWS_DEPLOY_ROLE_ARN` variable;
 2. applies pending data migrations: `scripts/migrate.ts up` (see Data migrations below);
-3. runs `npx sst deploy --stage production`, with `APP_ORIGIN` (the `APP_ORIGIN` variable) and `BUDGET_EMAIL` (the `BUDGET_EMAIL` secret) set.
+3. runs `npx sst deploy --stage production`, with `APP_ORIGIN` (the `APP_ORIGIN` variable), `BUDGET_EMAIL` and `ADMIN_EMAILS` (both secrets) set.
 
 The `smoke` job then checks the live site. Concurrent deploys are queued. The production deploy runs only `vite build`; lint, type checks and the tests run in the earlier jobs, not again in the deploy.
 
 `APP_ORIGIN` is required on every production deploy, or the sign-in callback and the invitation links point at a placeholder address. Production is `https://dox9mfbva3xj.cloudfront.net`.
 
+`ADMIN_EMAILS` is required on every production deploy too: the owner's sign-in email, comma-separated. Only those accounts may make invitation links. The deploy stops without it, so a deploy cannot quietly remove the owner's invite rights.
+
 **Manual deploy** (first setup, or when CI is unavailable):
 
-1. Sign in to AWS on your machine (`aws login` or your usual profile). Set `BUDGET_EMAIL` to the address the cost alarm should email.
+1. Sign in to AWS on your machine (`aws login` or your usual profile). Set `BUDGET_EMAIL` to the address the cost alarm should email, and `ADMIN_EMAILS` to your sign-in email.
 2. Set the session secret once per stage: `npx sst secret set SessionSecret <at least 32 random characters>`.
 3. First deploy: `npx sst deploy --stage production`. It prints the site URL.
 4. Second deploy, so the sign-in client accepts the site's address: `APP_ORIGIN=<that URL> npx sst deploy --stage production`. Until this step the sign-in callback is a placeholder, because the first deploy cannot know the address.
 5. On a release that ships data migrations, run them before the deploy that depends on them: `npx sst shell --stage production -- tsx scripts/migrate.ts up`. The table only exists after the first deploy.
-6. Invite each user in the language they should get: `npx sst shell --stage production -- tsx scripts/invite-user.ts <email> [en|es|ca|ru]`. Cognito emails them a temporary password and the sign-in and install links, written in that language. They are asked to choose their own password at the first sign-in. Users cannot sign themselves up.
+6. Invite friends. Sign in, open **Invite a friend** in the menu, and make a link for each friend. Send it from the phone's share sheet (WhatsApp, Messages, Mail) or copy it. A link works once, expires after a week, and the friend chooses their own password; no email is sent. Fallback: `npx sst shell --stage production -- tsx scripts/invite-user.ts <email> [en|es|ca|ru]`, where Cognito emails a temporary password and the sign-in and install links in that language, and the user chooses a password at the first sign-in. Users cannot sign themselves up.
 
 **Data migrations.** `src/lib/server/migrations.ts` holds numbered data migrations (`0001-name`), each with `up` and `down`. Applied ones are recorded in the recipe table as `MIGRATIONS / APPLIED#<id>`. `up` applies pending ones in order and stops at the first failure. `rollback <id | none>` undoes the ones after `<id>`, newest first. Release rule: a release only adds data (new fields, items and indexes); removing or reinterpreting data waits for a later release, once no code reads the old form. Never change or reuse a released id.
 

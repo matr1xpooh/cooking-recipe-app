@@ -6,7 +6,8 @@ import {
 	DynamoDBDocumentClient,
 	GetCommand,
 	PutCommand,
-	QueryCommand
+	QueryCommand,
+	UpdateCommand
 } from '@aws-sdk/lib-dynamodb';
 import {
 	DeleteObjectCommand,
@@ -63,6 +64,24 @@ function makeStore() {
 			);
 		}
 		return { Items: found.map((i) => ({ ...i })) };
+	});
+
+	// Only the two update shapes the invitation code uses: SET usedAt, guarded by its condition,
+	// and REMOVE usedAt.
+	dynamo.on(UpdateCommand).callsFake((input) => {
+		const item = items.get(itemKey(input.Key as unknown as Key));
+		if (input.UpdateExpression === 'REMOVE usedAt') {
+			if (item) delete item.usedAt;
+			return {};
+		}
+		const values = input.ExpressionAttributeValues ?? {};
+		if (!item || item.usedAt !== undefined || Number(item.expireAt) <= Number(values[':now'])) {
+			const error = new Error('The conditional request failed');
+			error.name = 'ConditionalCheckFailedException';
+			throw error;
+		}
+		item.usedAt = values[':at'];
+		return {};
 	});
 
 	const s3 = mockClient(S3Client);
@@ -156,5 +175,58 @@ describe('AWS store layout', () => {
 		expect([...objects.keys()]).toEqual(['r-2/img-1.png']);
 		await store.deleteRecipe('r-2');
 		expect([...objects.keys()]).toEqual([]);
+	});
+});
+
+describe('AWS store: invitation links', () => {
+	it('keeps an open link until it is claimed, then refuses it', async () => {
+		const { store } = makeStore();
+		await store.createInvite('hash-1', 'Ana', 2_000);
+		expect(await store.isInviteOpen('hash-1', 1_000)).toBe(true);
+		expect(await store.claimInvite('hash-1', 1_000)).toBe(true);
+		expect(await store.isInviteOpen('hash-1', 1_000)).toBe(false);
+		expect(await store.claimInvite('hash-1', 1_000)).toBe(false);
+	});
+
+	it('lets only one of two claims of the same link win', async () => {
+		const { store } = makeStore();
+		await store.createInvite('hash-2', 'Ben', 2_000);
+		const results = await Promise.all([
+			store.claimInvite('hash-2', 1_000),
+			store.claimInvite('hash-2', 1_000)
+		]);
+		expect(results.filter(Boolean)).toHaveLength(1);
+	});
+
+	it('refuses an expired link, even before the table deletes it', async () => {
+		const { store } = makeStore();
+		await store.createInvite('hash-3', 'Cara', 1_000);
+		expect(await store.isInviteOpen('hash-3', 1_000)).toBe(false);
+		expect(await store.claimInvite('hash-3', 1_000)).toBe(false);
+	});
+
+	it('answers no for a link that was never created', async () => {
+		const { store } = makeStore();
+		expect(await store.isInviteOpen('missing', 0)).toBe(false);
+		expect(await store.claimInvite('missing', 0)).toBe(false);
+	});
+
+	it('makes a released link usable again', async () => {
+		const { store } = makeStore();
+		await store.createInvite('hash-4', 'Dan', 2_000);
+		expect(await store.claimInvite('hash-4', 1_000)).toBe(true);
+		await store.releaseInvite('hash-4');
+		expect(await store.claimInvite('hash-4', 1_000)).toBe(true);
+	});
+
+	it('stores the link under its hash, with the label and expiry, and no raw token', async () => {
+		const { store, items } = makeStore();
+		await store.createInvite('hash-5', 'Eve', 2_000);
+		expect(items.get('INVITE#hash-5|META')).toEqual({
+			pk: 'INVITE#hash-5',
+			sk: 'META',
+			label: 'Eve',
+			expireAt: 2_000
+		});
 	});
 });

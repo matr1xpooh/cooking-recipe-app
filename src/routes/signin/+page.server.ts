@@ -1,42 +1,14 @@
-import { fail, redirect, type Cookies } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import {
-	cognitoConfig,
-	SESSION_COOKIE,
-	SESSION_MAX_AGE_MS,
-	sessionSecret
-} from '#lib/server/auth-config.js';
+import { cognitoConfig, sessionSecret } from '#lib/server/auth-config.js';
 import { respondNewPassword, signInWithPassword } from '#lib/server/cognito-password.js';
-import { recordUsage } from '#lib/server/usage.js';
-import { verifyIdToken } from '#lib/server/cognito.js';
-import { signingKeys } from '#lib/server/signing-keys.js';
 import { safeNext } from '#lib/server/next.js';
 import { readValue, signValue } from '#lib/server/session.js';
+import { cookieOptions, startSession } from '#lib/server/start-session.js';
 
 /** Holds the Cognito challenge while the user chooses a new password. Short-lived and signed. */
 const PENDING_COOKIE = 'recipes_newpw';
 const PENDING_MAX_AGE_MS = 5 * 60 * 1000;
-
-function cookieOptions(url: URL, maxAgeMs: number) {
-	return {
-		path: '/',
-		httpOnly: true,
-		sameSite: 'lax' as const,
-		secure: url.protocol === 'https:',
-		maxAge: maxAgeMs / 1000
-	};
-}
-
-/** Checks the ID token and starts the session. Throws when the token is not valid. */
-async function startSession(cookies: Cookies, url: URL, idToken: string): Promise<void> {
-	const user = verifyIdToken(idToken, cognitoConfig(), await signingKeys());
-	cookies.set(
-		SESSION_COOKIE,
-		signValue({ ...user }, sessionSecret(), SESSION_MAX_AGE_MS),
-		cookieOptions(url, SESSION_MAX_AGE_MS)
-	);
-	await recordUsage('signin');
-}
 
 export const load: PageServerLoad = ({ locals, url }) => {
 	const next = safeNext(url.searchParams.get('next'));

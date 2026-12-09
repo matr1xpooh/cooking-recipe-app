@@ -43,6 +43,14 @@ export interface RecipeStore extends TranslationCacheStore {
 	deleteGlossaryRule(id: string): Promise<boolean>;
 	getUserLanguage(userSub: string): Promise<Language | undefined>;
 	setUserLanguage(userSub: string, language: Language): Promise<void>;
+	/** Stores an invitation link by the hash of its token. It expires at `expireAt` (epoch seconds). */
+	createInvite(tokenHash: string, label: string, expireAt: number): Promise<void>;
+	/** True when the link exists, has not been used and has not expired. */
+	isInviteOpen(tokenHash: string, nowSeconds: number): Promise<boolean>;
+	/** Marks the link used. Returns false when it was already used or has expired. Only one caller can win. */
+	claimInvite(tokenHash: string, nowSeconds: number): Promise<boolean>;
+	/** Makes a claimed link usable again, e.g. when the account could not be created. */
+	releaseInvite(tokenHash: string): Promise<void>;
 }
 
 let storeSingleton: RecipeStore | undefined;

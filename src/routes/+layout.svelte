@@ -47,11 +47,11 @@
 		{#if recipeView}
 			<nav class="page-top" aria-label={m.recipes_title()}>
 				<a href={resolve('/recipes')}>← {m.recipes_title()}</a>
-				<AppMenu showSignOut={data.showSignOut} />
+				<AppMenu showSignOut={data.showSignOut} showInvite={data.isAdmin} />
 			</nav>
 		{:else}
 			<header class="site-header">
-				<AppMenu showSignOut={data.showSignOut} />
+				<AppMenu showSignOut={data.showSignOut} showInvite={data.isAdmin} />
 			</header>
 		{/if}
 	{/if}

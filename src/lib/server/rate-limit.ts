@@ -33,5 +33,7 @@ export const LIMITS = {
 	translate: { capacity: 20, perMinute: 20 },
 	ocr: { capacity: 10, perMinute: 5 },
 	import: { capacity: 20, perMinute: 10 },
-	importImage: { capacity: 30, perMinute: 15 }
+	importImage: { capacity: 30, perMinute: 15 },
+	/** Attempts to use one invitation link, keyed by the link. */
+	join: { capacity: 10, perMinute: 5 }
 } satisfies Record<string, Limit>;

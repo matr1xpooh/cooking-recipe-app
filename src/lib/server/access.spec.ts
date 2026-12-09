@@ -71,6 +71,13 @@ describe('decideAccess', () => {
 		}
 	});
 
+	it('leaves invitation links open, and still refuses the invite API to visitors', () => {
+		expect(access('/join/abc-token')).toBe('allow');
+		expect(access('/join/abc-token', 'POST')).toBe('allow');
+		expect(access('/api/invites', 'POST')).toBe('unauthorized');
+		expect(access('/invite')).toBe('sign-in');
+	});
+
 	it('allows everything when auth is switched off', () => {
 		expect(access('/api/recipes', 'POST', { signedIn: false, authDisabled: true })).toBe('allow');
 	});

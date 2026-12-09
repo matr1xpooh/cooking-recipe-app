@@ -9,8 +9,13 @@
 	/**
 	 * One menu for the settings every page shares: language, text size and sign-in or sign-out.
 	 * Pages add their own items through `children`. Closes on an outside tap and on Escape.
+	 * `showInvite` adds the link to the invitation page, for the admin only.
 	 */
-	let { showSignOut = false, children }: { showSignOut?: boolean; children?: Snippet } = $props();
+	let {
+		showSignOut = false,
+		showInvite = false,
+		children
+	}: { showSignOut?: boolean; showInvite?: boolean; children?: Snippet } = $props();
 
 	let menu = $state<HTMLDetailsElement | null>(null);
 
@@ -32,6 +37,9 @@
 	<summary class="menu-button">{m.menu_open()}</summary>
 	<div class="menu-panel">
 		{#if children}{@render children()}{/if}
+		{#if showInvite}
+			<a class="menu-link" href={resolve('/invite')}>{m.menu_invite()}</a>
+		{/if}
 		<LanguageSwitcher />
 		<TextSizeControl />
 		{#if showSignOut}

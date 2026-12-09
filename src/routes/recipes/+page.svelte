@@ -245,7 +245,7 @@
 				>{m.add_recipe_short()}</a
 			>
 		{/if}
-		<AppMenu showSignOut={page.data.showSignOut}>
+		<AppMenu showSignOut={page.data.showSignOut} showInvite={page.data.isAdmin}>
 			{#if page.data.signedIn}
 				<a class="menu-link" href={resolve('/tags')} aria-label={m.manage_tags()}
 					>{m.tags_short()}</a

@@ -1,10 +1,11 @@
 /**
- * Who may reach what. The sign-in page and static assets are open to everyone. Everything else
- * needs a signed-in user: API routes answer 401, pages go to the sign-in page.
+ * Who may reach what. The sign-in page, invitation links (/join/<token>, which carry their own
+ * check) and static assets are open to everyone. Everything else needs a signed-in user: API
+ * routes answer 401, pages go to the sign-in page.
  */
 
 const PUBLIC_PATHS = ['/signin', '/auth/logout'];
-const PUBLIC_PREFIXES = ['/_app/', '/icons/'];
+const PUBLIC_PREFIXES = ['/_app/', '/icons/', '/join/'];
 const PUBLIC_FILES = ['/robots.txt', '/favicon.svg', '/manifest.webmanifest', '/service-worker.js'];
 
 export type Access = 'allow' | 'unauthorized' | 'sign-in';

@@ -3,6 +3,7 @@ import {
 	GetCommand,
 	PutCommand,
 	QueryCommand,
+	UpdateCommand,
 	type DynamoDBDocumentClient
 } from '@aws-sdk/lib-dynamodb';
 import {
@@ -31,6 +32,8 @@ import { matchByUrl, matchSame } from './recipe-match';
  *   CACHE#<key>  / TEXT         one machine translation, text in `data`
  *   USER#<sub>   / PROFILE      the user's language, in `language`
  *   GLOSSARY     / RULE#<id>    one translation fix, JSON in `data`
+ *   INVITE#<hash> / META        one invitation link: `label`, `expireAt` (epoch seconds, the table's TTL),
+ *                               and `usedAt` once it has been claimed
  * Images: <recipe id>/<image id>.png or .jpg in the bucket.
  * Written against the AWS SDK clients passed in, so tests can use a fake.
  */
@@ -317,6 +320,58 @@ export function createAwsStore(config: AwsStoreConfig): RecipeStore {
 				new PutCommand({
 					TableName: table,
 					Item: { pk: `USER#${userSub}`, sk: 'PROFILE', language }
+				})
+			);
+		},
+
+		async createInvite(tokenHash, label, expireAt) {
+			await dynamo.send(
+				new PutCommand({
+					TableName: table,
+					Item: { pk: `INVITE#${tokenHash}`, sk: 'META', label, expireAt }
+				})
+			);
+		},
+
+		async isInviteOpen(tokenHash, nowSeconds) {
+			const res = await dynamo.send(
+				new GetCommand({ TableName: table, Key: { pk: `INVITE#${tokenHash}`, sk: 'META' } })
+			);
+			const item = res.Item;
+			return (
+				item !== undefined &&
+				item.usedAt === undefined &&
+				typeof item.expireAt === 'number' &&
+				item.expireAt > nowSeconds
+			);
+		},
+
+		async claimInvite(tokenHash, nowSeconds) {
+			try {
+				// The condition makes the claim atomic: of two requests with the same link, only one succeeds.
+				await dynamo.send(
+					new UpdateCommand({
+						TableName: table,
+						Key: { pk: `INVITE#${tokenHash}`, sk: 'META' },
+						UpdateExpression: 'SET usedAt = :at',
+						ConditionExpression:
+							'attribute_exists(pk) AND attribute_not_exists(usedAt) AND expireAt > :now',
+						ExpressionAttributeValues: { ':at': new Date().toISOString(), ':now': nowSeconds }
+					})
+				);
+				return true;
+			} catch (error) {
+				if ((error as { name?: string })?.name === 'ConditionalCheckFailedException') return false;
+				throw error;
+			}
+		},
+
+		async releaseInvite(tokenHash) {
+			await dynamo.send(
+				new UpdateCommand({
+					TableName: table,
+					Key: { pk: `INVITE#${tokenHash}`, sk: 'META' },
+					UpdateExpression: 'REMOVE usedAt'
 				})
 			);
 		}

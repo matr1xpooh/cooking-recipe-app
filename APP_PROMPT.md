@@ -8,14 +8,14 @@ A personal recipe book for 1–10 known users (household, family, friends). User
 
 ## 2. Access
 
-- No public sign-up. Accounts are created by an administrator in Amazon Cognito (user pool, username is the email, sign-up disabled).
+- No public sign-up. Accounts are created by the owner, either with a one-time invitation link (`/invite` makes it, for the emails in `ADMIN_EMAILS`; `/join/<token>` is where the friend sets an email and password; the link works once and expires after 7 days), or by script in Amazon Cognito (user pool, username is the email, sign-up disabled).
 - Every page and every `/api/**` route needs a signed-in user. Signed-out requests to pages redirect to `/signin?next=…`; API requests get `401`. Open without sign-in: the sign-in page, `/auth/logout`, and static files (`/_app/`, `/icons/`, `robots.txt`, `favicon.svg`, `manifest.webmanifest`, `service-worker.js`).
 - Local development may set `AUTH=off`. That is the only bypass; a deployed server never runs without sign-in.
 - Sign-in: the app's own email and password form. The browser posts to the app's server, which calls Cognito's `InitiateAuth` with `USER_PASSWORD_AUTH`. The browser never calls Cognito directly. A user with a temporary password is asked for a new one (`NEW_PASSWORD_REQUIRED` challenge).
 - The server verifies the returned ID token: RS256 signature against the pool's JWKS (by `kid`), issuer, audience (client id), token use, and expiry.
 - Session: an HMAC-signed, httpOnly cookie holding the user's identity, valid 8 hours. Secret from `SESSION_SECRET` (at least 32 characters).
 - Sign-out: clears the session cookie, then redirects to the Cognito domain's `/logout` with `client_id` and `logout_uri` set to `/signin`.
-- Cognito app client: no client secret, `USER_PASSWORD_AUTH` and refresh-token flows only, ID and access tokens 60 minutes, refresh token 30 days. Invitation emails are written in the locale the administrator picks (en, es, ca, ru), through a custom-message Lambda.
+- Cognito app client: no client secret, `USER_PASSWORD_AUTH` and refresh-token flows only, ID and access tokens 60 minutes, refresh token 30 days. Invitation links create the account through Cognito's admin API with no email; the script-based invitation email is written in the locale the administrator picks (en, es, ca, ru), through a custom-message Lambda.
 - Recipes are shared by all users. Recipe text is readable by signed-in users only.
 - Machine translation is for signed-in users only.
 
@@ -123,7 +123,8 @@ A personal recipe book for 1–10 known users (household, family, friends). User
 - DynamoDB: one table on on-demand billing. Layout is in §4.3. Production table has deletion protection and is retained on removal.
 - S3: one private bucket for photos.
 - Lambda role (least privilege): DynamoDB `GetItem`, `PutItem`, `DeleteItem`, `Query` on the table and its indexes; S3 access to the photo bucket; `textract:DetectDocumentText`; `translate:TranslateText`; `comprehend:DetectDominantLanguage`. No AWS keys in code or environment files. Local runs use the developer's standard AWS credential chain.
-- Invitation email: a Cognito custom-message Lambda (no SES) writes the message in the admin-chosen locale.
+- Invitation email (script path only): a Cognito custom-message Lambda (no SES) writes the message in the admin-chosen locale.
+- Invitation links: the server role may call `AdminCreateUser`, `AdminSetUserPassword` and `AdminDeleteUser` on this user pool only. Each link is stored as `INVITE#<sha256 of token>` in the recipe table, with a TTL of 7 days, and is claimed with a conditional update so it works once.
 - Budget: AWS Budgets at $10 a month. Email at 80% of actual spend and at a forecast of 100%. At 80% of actual spend, a budget action attaches a deny-all policy (`StopAppPolicy`) to the server role. Budgets updates spend a few times a day, so the stop can come late.
 - Rate limits: per user, in memory, per server instance, a token bucket on translate (20 capacity, 20 per minute), OCR (10, 5), import (20, 10) and import-image (30, 15). These are a safety net; the budget is the real cost cap.
 
@@ -154,7 +155,7 @@ A personal recipe book for 1–10 known users (household, family, friends). User
 - CI (GitHub Actions, `.github/workflows/ci.yml`) on Node 24, on every push and pull request:
   - `check`: lint, build, type check, unit tests.
   - `e2e`: the end-to-end tests, with Java for DynamoDB Local. The Playwright report and traces are uploaded as an artifact on failure.
-  - `deploy`: only on `main`, after `check` and `e2e` pass. Waits for approval in the `production` environment. Assumes an AWS role through OIDC with no stored keys. Runs data migrations, then `sst deploy --stage production`, with `APP_ORIGIN` (variable) and `BUDGET_EMAIL` (secret) set. Concurrent deploys are queued.
+  - `deploy`: only on `main`, after `check` and `e2e` pass. Waits for approval in the `production` environment. Assumes an AWS role through OIDC with no stored keys. Runs data migrations, then `sst deploy --stage production`, with `APP_ORIGIN` (variable), `BUDGET_EMAIL` and `ADMIN_EMAILS` (secrets) set. Concurrent deploys are queued.
   - `smoke`: after the deploy, read-only checks on the live site. Not a gate.
 - Development requires Node.js 24. `.npmrc` sets `engine-strict`.
 - No secrets in the repository.
