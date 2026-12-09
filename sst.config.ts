@@ -121,6 +121,7 @@ export default $config({
 						'dynamodb:GetItem',
 						'dynamodb:PutItem',
 						'dynamodb:DeleteItem',
+						'dynamodb:UpdateItem',
 						'dynamodb:Query'
 					],
 					resources: [table.arn, $interpolate`${table.arn}/index/*`]
