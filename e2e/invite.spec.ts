@@ -3,6 +3,8 @@ import { devices, expect, test } from '@playwright/test';
 /** Makes a link on the admin page and returns it, as the admin would copy it. */
 async function makeLink(page: import('@playwright/test').Page, name: string): Promise<string> {
 	await page.goto('/invite');
+	// Wait for the page's script, or the fill and tap can land before the form is live.
+	await page.waitForLoadState('networkidle');
 	await page.getByLabel('Name (only you see this)', { exact: true }).fill(name);
 	await page.getByRole('button', { name: 'Make link', exact: true }).tap();
 	return page.getByLabel('Link', { exact: true }).inputValue();
@@ -45,6 +47,7 @@ test.describe('registration from a link', () => {
 		const password = 'Friend-pass-1';
 
 		await friendPage.goto(link);
+		await friendPage.waitForLoadState('networkidle');
 		await friendPage.getByLabel('Email', { exact: true }).fill(email);
 		await friendPage.getByLabel('Password (at least 8 characters)', { exact: true }).fill(password);
 		await friendPage.getByLabel('Password again', { exact: true }).fill(password);
