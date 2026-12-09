@@ -10,6 +10,8 @@ setup('sign in as the test user', async ({ page }) => {
 	if (!email || !password) throw new Error('E2E_EMAIL and E2E_PASSWORD must be set');
 
 	await page.goto('/signin');
+	// Wait for the page's script, or the tap can land before the form is live and send nothing.
+	await page.waitForLoadState('networkidle');
 	await page.getByLabel('Email', { exact: true }).fill(email);
 	await page.getByLabel('Password', { exact: true }).fill(password);
 	await page.getByRole('button', { name: 'Sign in', exact: true }).tap();
