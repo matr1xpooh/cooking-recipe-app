@@ -40,7 +40,8 @@ try {
 	run('npx', ['sst', 'secret', 'set', 'SessionSecret', secret, '--stage', STAGE]);
 	run('npx', ['sst', 'secret', 'set', 'YouTubeApiKey', 'unused-by-e2e', '--stage', STAGE]);
 
-	run('npx', ['sst', 'deploy', '--stage', STAGE]);
+	// The test user is an admin on this stage, so the invitation test can make a link.
+	run('npx', ['sst', 'deploy', '--stage', STAGE], { ADMIN_EMAILS: email });
 	deployed = true;
 
 	onStage(['tsx', 'scripts/e2e-user.ts', 'create'], { E2E_EMAIL: email, E2E_PASSWORD: password });
