@@ -175,3 +175,54 @@ describe('mentionsRemaining', () => {
 		expect(mentionsRemaining('melt the butter')).toBe(false);
 	});
 });
+
+describe('ingredientsPerStep: shared words and sections', () => {
+	// Beef and broccoli: soy sauce is listed twice, once per section, and oyster sauce shares "sauce".
+	const beefAndBroccoli = [
+		'10 oz. Beef flank steak',
+		'# Beef Marinade',
+		'1 tbsp. Light soy sauce',
+		'1 tbsp. Shaoxing wine',
+		'# For the Stir-fry',
+		'2 tbsp. Cooking oil',
+		'1 tbsp. Oyster sauce',
+		'1/2 tbsp. Light soy sauce',
+		'1 tsp. Sesame oil'
+	];
+	const steps = [
+		'Combine beef, light soy sauce and Shaoxing wine in a bowl. Marinate for 20-30 minutes.',
+		'Heat the cooking oil in a wok. Stir fry the beef, then add oyster sauce, light soy sauce and sesame oil.'
+	];
+
+	it('gives each step the soy sauce portion of its section', () => {
+		const perStep = ingredientsPerStep(steps, beefAndBroccoli);
+		expect(perStep[0]).toEqual([
+			{ index: 0, remaining: false },
+			{ index: 2, remaining: false },
+			{ index: 3, remaining: false }
+		]);
+		expect(perStep[1]).toEqual([
+			{ index: 5, remaining: false },
+			{ index: 6, remaining: false },
+			{ index: 7, remaining: false },
+			{ index: 8, remaining: false }
+		]);
+	});
+
+	it('does not match oyster sauce from the word "sauce" in soy sauce', () => {
+		const perStep = ingredientsPerStep(['Add the light soy sauce.'], beefAndBroccoli);
+		expect(perStep[0].map((u) => u.index)).not.toContain(6);
+	});
+
+	it('does not let "stocking" claim "stock", which would block the salt in the same step', () => {
+		const lines = ['1/4 tsp. Salt', '2 tbsp. Chicken stock', '1 tbsp. Salted chicken stock'];
+		const perStep = ingredientsPerStep(['Add a pinch of salt to the stocking pot.'], lines);
+		expect(perStep[0].map((u) => u.index)).toContain(0);
+	});
+
+	it('does not take a heading word such as "for" from an unrelated step', () => {
+		const lines = ['1 tsp. Salt', '# For the Stir-fry', '1 tbsp. Oil'];
+		const perStep = ingredientsPerStep(['Marinate for 20 minutes, then add the salt.'], lines);
+		expect(perStep[0]).toEqual([{ index: 0, remaining: false }]);
+	});
+});
