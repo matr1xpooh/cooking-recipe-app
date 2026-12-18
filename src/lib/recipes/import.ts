@@ -179,10 +179,32 @@ export function extractRecipe(html: string): ImportedRecipe | null {
 		const image = imageUrlOf(node.image);
 		if (image) recipe.image = image;
 		recipe.ingredients = sectionedIngredients(html, recipe.ingredients);
+		// Some sites give a short schema list (or none) and write the full recipe in the description.
+		// The description is used when it has at least as many ingredients and steps, and more of one.
+		const described =
+			typeof node.description === 'string' ? parseDescription(node.description) : null;
+		if (
+			described &&
+			described.ingredients.length >= recipe.ingredients.length &&
+			described.steps.length >= recipe.steps.length &&
+			(described.ingredients.length > recipe.ingredients.length ||
+				described.steps.length > recipe.steps.length)
+		) {
+			recipe.ingredients = described.ingredients;
+			recipe.steps = described.steps.map(asStepHeading);
+		}
 		if (recipe.steps.length === 0) recipe.steps = stepsFromPage(html);
 		if (recipe.ingredients.length > 0 || recipe.steps.length > 0) return recipe;
 	}
 	return null;
+}
+
+/**
+ * A short line without end punctuation is a section title in a description ("Elaboración del caldo de
+ * pollo"), not a step: steps end in a full stop. It becomes a step heading ("# ").
+ */
+function asStepHeading(line: string): string {
+	return line.length <= 60 && !/[.!?…:;,]$/.test(line) ? `# ${line}` : line;
 }
 
 const STEP_LIST = /<ul[^>]*class="[^"]*step[^"]*"[^>]*>([\s\S]*?)<\/ul>/i;
@@ -264,7 +286,7 @@ export function extractYouTubeDescription(html: string): string | null {
 const INGREDIENTS_HEADING =
 	/^(ingredients?|ingredientes?|ingredients|ингредиенты|ингредиент)(?=[\s:.!(]|$)/i;
 const STEPS_HEADING =
-	/^(steps?|method|instructions|directions|preparation|how to make|cooking|pasos|preparaci[oó]n|instrucciones|passos|preparaci[oó]|elaboraci[oó]n|elaboraci[oó]|procediment|instruccions|приготовление|шаги|пошагово|способ приготовления|рецепт)(?=[\s:.!(]|$)/i;
+	/^(steps?|method|instructions|directions|preparation|how to make|cooking|pasos|preparaci[oó]n|instrucciones|passos|preparaci[oó]|elaboraci[oó]n|elaboraci[oó]|procediment|instruccions|c[oó]mo hacer|приготовление|шаги|пошагово|способ приготовления|рецепт)(?=[\s:.!(]|$)/i;
 const CLOSING_LINE =
 	/^(приятного аппетита|enjoy|buen provecho|bon profit|bon appetit|bon appétit|bon apetit)/i;
 // Credits that follow a recipe in many descriptions: links, music and artist lines.
@@ -277,7 +299,8 @@ function stripPrices(line: string): string {
 }
 
 function cleanDescriptionLine(line: string): string {
-	return line.replace(/^\d+[.)]\s+/, '').trim();
+	// "1. Mix", "2) Bake", "1.- Para elaborar" and "3 - Serve" lose their numbers; "1.5 kg" keeps its number.
+	return line.replace(/^\d+[.)](?:-|\s)\s*|^\d+\s+[-–]\s+/, '').trim();
 }
 
 /**
