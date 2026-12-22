@@ -1,64 +1,75 @@
 import { describe, expect, it } from 'vitest';
-import { convertWeights } from './units';
+import { convertUnits, DEFAULT_UNIT_SYSTEM } from './units';
 
-describe('convertWeights to ounces', () => {
+describe('convertUnits in the metric system (the default)', () => {
+	it('is the default', () => {
+		expect(DEFAULT_UNIT_SYSTEM).toBe('metric');
+	});
+
+	it('converts ounces to grams, rounded to 5 g from 100 g up', () => {
+		expect(convertUnits('8 oz beef flank steak', 'metric')).toBe('225 g beef flank steak');
+		expect(convertUnits('4 oz. (115 g) cheese', 'metric')).toBe('115 g (115 g) cheese');
+	});
+
+	it('converts pounds to grams, and to kilograms from 1 kg', () => {
+		expect(convertUnits('1 lb pork', 'metric')).toBe('455 g pork');
+		expect(convertUnits('3 lb pork', 'metric')).toBe('1.36 kg pork');
+	});
+
+	it('converts fluid ounces and US volumes to millilitres', () => {
+		expect(convertUnits('8 fl oz milk', 'metric')).toBe('235 ml milk');
+		expect(convertUnits('2 tbsp. Cooking oil', 'metric')).toBe('30 ml Cooking oil');
+		expect(convertUnits('1 tsp salt', 'metric')).toBe('5 ml salt');
+		expect(convertUnits('1 cup milk', 'metric')).toBe('240 ml milk');
+	});
+
+	it('converts inches to centimetres and feet to metres', () => {
+		expect(convertUnits('2 inch ginger', 'metric')).toBe('5.1 cm ginger');
+		expect(convertUnits('10 feet of rope', 'metric')).toBe('3.05 m of rope');
+	});
+
+	it('leaves metric units and counts as written', () => {
+		expect(convertUnits('250 g harina', 'metric')).toBe('250 g harina');
+		expect(convertUnits('1 l de agua', 'metric')).toBe('1 l de agua');
+		expect(convertUnits('2 huevos', 'metric')).toBe('2 huevos');
+		expect(convertUnits('Sal', 'metric')).toBe('Sal');
+	});
+});
+
+describe('convertUnits in the US system', () => {
 	it('converts grams and kilograms to ounces', () => {
-		expect(convertWeights('500 g carne picada', 'oz')).toBe('17.6 oz carne picada');
-		expect(convertWeights('1.5 kg de pollo', 'oz')).toBe('52.9 oz de pollo');
+		expect(convertUnits('500 g carne picada', 'us')).toBe('17.6 oz carne picada');
+		expect(convertUnits('1.5 kg de pollo', 'us')).toBe('52.9 oz de pollo');
 	});
 
 	it('converts both ends of a range', () => {
-		expect(convertWeights('300-400 g harina', 'oz')).toBe('10.6-14.1 oz harina');
+		expect(convertUnits('300-400 g harina', 'us')).toBe('10.6-14.1 oz harina');
 	});
 
-	it('leaves volumes, counts and lines without a weight as written', () => {
-		expect(convertWeights('2 tbsp. Cooking oil', 'oz')).toBe('2 tbsp. Cooking oil');
-		expect(convertWeights('2 huevos', 'oz')).toBe('2 huevos');
-		expect(convertWeights('Sal', 'oz')).toBe('Sal');
-	});
-
-	it('converts pounds to ounces', () => {
-		expect(convertWeights('1 lb pork', 'oz')).toBe('16 oz pork');
-	});
-
-	it('does not change ounces that are already ounces', () => {
-		expect(convertWeights('8 oz beef', 'oz')).toBe('8 oz beef');
-	});
-});
-
-describe('convertWeights to grams', () => {
-	it('converts ounces and pounds to grams, rounded to 5 g from 100 g up', () => {
-		expect(convertWeights('8 oz beef flank steak', 'g')).toBe('225 g beef flank steak');
-		expect(convertWeights('1 lb pork', 'g')).toBe('455 g pork');
-	});
-
-	it('does not change grams that are already grams', () => {
-		expect(convertWeights('250 g harina', 'g')).toBe('250 g harina');
-	});
-
-	it('keeps the text after the unit', () => {
-		expect(convertWeights('4 oz. (115 g) cheese', 'g')).toBe('115 g (115 g) cheese');
-	});
-});
-
-describe('convertWeights for volumes', () => {
 	it('converts millilitres and litres to fluid ounces', () => {
-		expect(convertWeights('250 ml leche', 'oz')).toBe('8.5 fl oz leche');
-		expect(convertWeights('1 l de caldo', 'oz')).toBe('33.8 fl oz de caldo');
+		expect(convertUnits('250 ml leche', 'us')).toBe('8.5 fl oz leche');
+		expect(convertUnits('1 l de caldo', 'us')).toBe('33.8 fl oz de caldo');
 	});
 
-	it('takes volumes as water in grams', () => {
-		expect(convertWeights('250 ml leche', 'g')).toBe('250 g leche');
-		expect(convertWeights('1 l de agua', 'g')).toBe('1000 g de agua');
+	it('converts centimetres to inches, to the nearest quarter', () => {
+		expect(convertUnits('2 cm ginger', 'us')).toBe('0.75 in ginger');
 	});
 
-	it('leaves tablespoons and cups as written', () => {
-		expect(convertWeights('1 cup milk', 'oz')).toBe('1 cup milk');
+	it('leaves US units and counts as written', () => {
+		expect(convertUnits('8 oz beef', 'us')).toBe('8 oz beef');
+		expect(convertUnits('2 tbsp. Cooking oil', 'us')).toBe('2 tbsp. Cooking oil');
+		expect(convertUnits('1 cup milk', 'us')).toBe('1 cup milk');
+		expect(convertUnits('2 huevos', 'us')).toBe('2 huevos');
+	});
+
+	it('still converts pounds to grams or kilograms', () => {
+		expect(convertUnits('1 lb pork', 'us')).toBe('455 g pork');
 	});
 });
 
-describe('convertWeights with written weights', () => {
+describe('convertUnits as written', () => {
 	it('returns the line unchanged', () => {
-		expect(convertWeights('500 g carne', 'written')).toBe('500 g carne');
+		expect(convertUnits('500 g carne', 'written')).toBe('500 g carne');
+		expect(convertUnits('8 oz beef', 'written')).toBe('8 oz beef');
 	});
 });

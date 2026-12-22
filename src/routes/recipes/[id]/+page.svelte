@@ -10,7 +10,7 @@
 	import ShareRecipe from '#lib/recipes/ShareRecipe.svelte';
 	import { addToShoppingList } from '#lib/recipes/shopping-store.js';
 	import { factorFor, firstAmount, hasAmount, scaleLine } from '#lib/recipes/scale.js';
-	import { convertWeights, type WeightView } from '#lib/recipes/units.js';
+	import { convertUnits, DEFAULT_UNIT_SYSTEM, type UnitSystem } from '#lib/recipes/units.js';
 	import { iconFor } from '#lib/recipes/ingredient-icons.js';
 	import { isLanguage } from '#lib/recipes/languages.js';
 	import {
@@ -124,14 +124,14 @@
 	 */
 	let scale = $state(1);
 	let scaleOpen = $state(false);
-	/** The weights on the ingredient lines: as written, or converted to grams or ounces. Kept on this device. */
-	let weights = $state<WeightView>('written');
-	const WEIGHTS_KEY = 'recipe-weights.v1';
+	/** The unit system of the ingredient lines: metric (the default), US, or as written. Kept on this device. */
+	let units = $state<UnitSystem>(DEFAULT_UNIT_SYSTEM);
+	const UNITS_KEY = 'unit-system.v1';
 
-	function chooseWeights(view: WeightView) {
-		weights = view;
+	function chooseUnits(system: UnitSystem) {
+		units = system;
 		try {
-			localStorage.setItem(WEIGHTS_KEY, view);
+			localStorage.setItem(UNITS_KEY, system);
 		} catch {
 			// Private browsing can refuse storage: the choice then lasts for this visit.
 		}
@@ -148,10 +148,10 @@
 
 	onMount(() => {
 		try {
-			const stored = localStorage.getItem(WEIGHTS_KEY);
-			if (stored === 'g' || stored === 'oz' || stored === 'written') weights = stored;
+			const stored = localStorage.getItem(UNITS_KEY);
+			if (stored === 'metric' || stored === 'us' || stored === 'written') units = stored;
 		} catch {
-			// No storage: the weights stay as written.
+			// No storage: the metric default stays.
 		}
 		recipeStore.load();
 		loaded = true;
@@ -487,7 +487,7 @@
 	function startQuantity(index: number) {
 		const line = shown?.ingredients[index];
 		if (line === undefined) return;
-		const current = firstAmount(scaleLine(convertWeights(line, weights), scale));
+		const current = firstAmount(scaleLine(convertUnits(line, units), scale));
 		quantityDraft = {
 			index,
 			text: current === null ? '' : String(Math.round(current * 100) / 100)
@@ -499,7 +499,7 @@
 		if (!quantityDraft || !shown) return;
 		const line = shown.ingredients[quantityDraft.index] ?? '';
 		const factor = factorFor(
-			convertWeights(line, weights),
+			convertUnits(line, units),
 			Number(quantityDraft.text.replace(',', '.'))
 		);
 		if (factor !== null) scale = factor;
@@ -1116,17 +1116,17 @@
 				{/if}
 				{#if shown.ingredients.length > 0}
 					<p class="tools-links weights-tools">
-						{#each ['written', 'g', 'oz'] as const as view (view)}
+						{#each ['metric', 'us', 'written'] as const as system (system)}
 							<button
 								type="button"
 								class="link-button"
-								aria-pressed={weights === view}
-								onclick={() => chooseWeights(view)}
-								>{view === 'written'
-									? m.weights_written()
-									: view === 'g'
-										? m.weights_g()
-										: m.weights_oz()}</button
+								aria-pressed={units === system}
+								onclick={() => chooseUnits(system)}
+								>{system === 'metric'
+									? m.units_metric()
+									: system === 'us'
+										? m.units_us()
+										: m.weights_written()}</button
 							>
 						{/each}
 					</p>
@@ -1188,7 +1188,7 @@
 											entry.item.text,
 											false,
 											false,
-											scaleLine(convertWeights(entry.item.text, weights), scale),
+											scaleLine(convertUnits(entry.item.text, units), scale),
 											true
 										)}{/if}{#if entry.notes.length > 0}<NoteBlock
 											notes={entry.notes.map((n) => n.note)}
