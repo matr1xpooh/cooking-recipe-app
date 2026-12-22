@@ -10,6 +10,7 @@
 	import ShareRecipe from '#lib/recipes/ShareRecipe.svelte';
 	import { addToShoppingList } from '#lib/recipes/shopping-store.js';
 	import { factorFor, firstAmount, hasAmount, scaleLine } from '#lib/recipes/scale.js';
+	import { convertWeights, type WeightView } from '#lib/recipes/units.js';
 	import { iconFor } from '#lib/recipes/ingredient-icons.js';
 	import { isLanguage } from '#lib/recipes/languages.js';
 	import {
@@ -123,6 +124,18 @@
 	 */
 	let scale = $state(1);
 	let scaleOpen = $state(false);
+	/** The weights on the ingredient lines: as written, or converted to grams or ounces. Kept on this device. */
+	let weights = $state<WeightView>('written');
+	const WEIGHTS_KEY = 'recipe-weights.v1';
+
+	function chooseWeights(view: WeightView) {
+		weights = view;
+		try {
+			localStorage.setItem(WEIGHTS_KEY, view);
+		} catch {
+			// Private browsing can refuse storage: the choice then lasts for this visit.
+		}
+	}
 	/** Edit mode: the "+" buttons and tap-to-edit show only while it is on. */
 	let editMode = $state(false);
 	/** The ingredient whose quantity is being typed, and what is typed so far. */
@@ -134,6 +147,12 @@
 	];
 
 	onMount(() => {
+		try {
+			const stored = localStorage.getItem(WEIGHTS_KEY);
+			if (stored === 'g' || stored === 'oz' || stored === 'written') weights = stored;
+		} catch {
+			// No storage: the weights stay as written.
+		}
 		recipeStore.load();
 		loaded = true;
 		// A recipe is read while cooking: keep the phone's screen on.
@@ -468,7 +487,7 @@
 	function startQuantity(index: number) {
 		const line = shown?.ingredients[index];
 		if (line === undefined) return;
-		const current = firstAmount(scaleLine(line, scale));
+		const current = firstAmount(scaleLine(convertWeights(line, weights), scale));
 		quantityDraft = {
 			index,
 			text: current === null ? '' : String(Math.round(current * 100) / 100)
@@ -479,7 +498,10 @@
 	function applyQuantity() {
 		if (!quantityDraft || !shown) return;
 		const line = shown.ingredients[quantityDraft.index] ?? '';
-		const factor = factorFor(line, Number(quantityDraft.text.replace(',', '.')));
+		const factor = factorFor(
+			convertWeights(line, weights),
+			Number(quantityDraft.text.replace(',', '.'))
+		);
 		if (factor !== null) scale = factor;
 		quantityDraft = null;
 	}
@@ -1092,6 +1114,23 @@
 						{m.ingredients_source()}: {sourceLabels[recipe.source]()}
 					</p>
 				{/if}
+				{#if shown.ingredients.length > 0}
+					<p class="tools-links weights-tools">
+						{#each ['written', 'g', 'oz'] as const as view (view)}
+							<button
+								type="button"
+								class="link-button"
+								aria-pressed={weights === view}
+								onclick={() => chooseWeights(view)}
+								>{view === 'written'
+									? m.weights_written()
+									: view === 'g'
+										? m.weights_g()
+										: m.weights_oz()}</button
+							>
+						{/each}
+					</p>
+				{/if}
 				{#if scaleOpen || scale !== 1}
 					<p class="tools-links scale-tools">
 						<button
@@ -1149,7 +1188,7 @@
 											entry.item.text,
 											false,
 											false,
-											scaleLine(entry.item.text, scale),
+											scaleLine(convertWeights(entry.item.text, weights), scale),
 											true
 										)}{/if}{#if entry.notes.length > 0}<NoteBlock
 											notes={entry.notes.map((n) => n.note)}

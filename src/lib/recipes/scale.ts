@@ -17,17 +17,17 @@ const AMOUNT_OR_RANGE = `${AMOUNT}(?:\\s*[-–]\\s*${AMOUNT})?`;
 /** The amount's start must not follow a letter, digit, slash, dot or comma (so "B12" is not an amount). */
 const FIND_AMOUNTS = `(?<![\\p{L}\\p{N}/.,])${AMOUNT_OR_RANGE}`;
 
-const RANGE_SEPARATOR = /(\s*[-–]\s*)/;
+export const RANGE_SEPARATOR = /(\s*[-–]\s*)/;
 
 /** How an amount was written, so the scaled one is written the same way. */
 type Style = { kind: 'fraction'; unicode: boolean } | { kind: 'decimal'; comma: boolean };
 
-interface Amount {
+export interface Amount {
 	value: number;
 	style: Style;
 }
 
-interface Found {
+export interface Found {
 	start: number;
 	end: number;
 	text: string;
@@ -36,7 +36,7 @@ interface Found {
 const UNICODE_FOR: Record<string, string> = { '1/2': '½', '1/4': '¼', '3/4': '¾', '1/8': '⅛' };
 
 /** Reads one amount (not a range). Null when the text is not an amount. */
-function readAmount(text: string): Amount | null {
+export function readAmount(text: string): Amount | null {
 	const mixed = /^(\d+)\s+(\d+)\/(\d+)$/.exec(text);
 	if (mixed) {
 		return {
@@ -70,7 +70,7 @@ function readAmount(text: string): Amount | null {
 }
 
 /** Every amount in a line that is not inside brackets and not a percentage. */
-function findAmounts(line: string): Found[] {
+export function findAmounts(line: string): Found[] {
 	const found: Found[] = [];
 	for (const m of line.matchAll(new RegExp(FIND_AMOUNTS, 'gu'))) {
 		const start = m.index ?? 0;
