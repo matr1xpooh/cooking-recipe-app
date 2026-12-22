@@ -9,14 +9,14 @@ function line(page: Page, text: string) {
 test('a phone user scales the ingredients, sets one quantity and resets', async ({ page }) => {
 	await addRecipe(page, 'Scale cake', '200 g harina\n3 huevos\n1/2 cup leche');
 
-	// Closed by default: the recipe reads as it was written.
+	// Closed by default: the recipe shows its quantities in metric (the default system).
 	await expect(line(page, '200 g harina')).toBeVisible();
 
 	await moreItem(page, 'Scale');
 	await page.getByRole('button', { name: '×2', exact: true }).tap();
 	await expect(line(page, '400 g harina')).toBeVisible();
 	await expect(line(page, '6 huevos')).toBeVisible();
-	await expect(line(page, '1 cup leche')).toBeVisible();
+	await expect(line(page, '240 ml leche')).toBeVisible();
 
 	// Tap one quantity and type the new amount: the other lines follow.
 	await page.getByRole('button', { name: '400 g harina', exact: true }).tap();
@@ -24,7 +24,7 @@ test('a phone user scales the ingredients, sets one quantity and resets', async 
 	await page.getByRole('button', { name: 'Apply', exact: true }).tap();
 	await expect(line(page, '180 g harina')).toBeVisible();
 	await expect(line(page, '2.7 huevos')).toBeVisible();
-	await expect(line(page, '1/2 cup leche')).toBeVisible();
+	await expect(line(page, '108 ml leche')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Reset', exact: true }).tap();
 	await expect(line(page, '200 g harina')).toBeVisible();
