@@ -17,6 +17,10 @@ describe('convertWeights to ounces', () => {
 		expect(convertWeights('Sal', 'oz')).toBe('Sal');
 	});
 
+	it('converts pounds to ounces', () => {
+		expect(convertWeights('1 lb pork', 'oz')).toBe('16 oz pork');
+	});
+
 	it('does not change ounces that are already ounces', () => {
 		expect(convertWeights('8 oz beef', 'oz')).toBe('8 oz beef');
 	});
@@ -34,6 +38,22 @@ describe('convertWeights to grams', () => {
 
 	it('keeps the text after the unit', () => {
 		expect(convertWeights('4 oz. (115 g) cheese', 'g')).toBe('115 g (115 g) cheese');
+	});
+});
+
+describe('convertWeights for volumes', () => {
+	it('converts millilitres and litres to fluid ounces', () => {
+		expect(convertWeights('250 ml leche', 'oz')).toBe('8.5 fl oz leche');
+		expect(convertWeights('1 l de caldo', 'oz')).toBe('33.8 fl oz de caldo');
+	});
+
+	it('takes volumes as water in grams', () => {
+		expect(convertWeights('250 ml leche', 'g')).toBe('250 g leche');
+		expect(convertWeights('1 l de agua', 'g')).toBe('1000 g de agua');
+	});
+
+	it('leaves tablespoons and cups as written', () => {
+		expect(convertWeights('1 cup milk', 'oz')).toBe('1 cup milk');
 	});
 });
 
