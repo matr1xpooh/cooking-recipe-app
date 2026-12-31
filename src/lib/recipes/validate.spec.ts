@@ -114,3 +114,34 @@ describe('translation lines keep their place', () => {
 		expect(out).toEqual(fields);
 	});
 });
+
+describe('normalizeRecipe rotation fields', () => {
+	it('gives an older recipe the season any and no cooked or not-now dates', () => {
+		const normalized = normalizeRecipe({ ...recipe } as never);
+		expect(normalized.season).toBe('any');
+		expect(normalized.cookedAt).toBeNull();
+		expect(normalized.notNowAt).toBeNull();
+	});
+
+	it('keeps a valid season and dates', () => {
+		const normalized = normalizeRecipe({
+			...recipe,
+			season: 'warm',
+			cookedAt: '2026-06-01T10:00:00.000Z',
+			notNowAt: '2026-06-08T10:00:00.000Z'
+		} as never);
+		expect(normalized.season).toBe('warm');
+		expect(normalized.cookedAt).toBe('2026-06-01T10:00:00.000Z');
+		expect(normalized.notNowAt).toBe('2026-06-08T10:00:00.000Z');
+	});
+
+	it('drops an unknown season and a date that is not a time', () => {
+		const normalized = normalizeRecipe({
+			...recipe,
+			season: 'summer',
+			cookedAt: 'yesterday'
+		} as never);
+		expect(normalized.season).toBe('any');
+		expect(normalized.cookedAt).toBeNull();
+	});
+});

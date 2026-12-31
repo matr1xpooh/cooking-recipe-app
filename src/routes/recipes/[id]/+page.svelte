@@ -11,6 +11,7 @@
 	import { addToShoppingList } from '#lib/recipes/shopping-store.js';
 	import { factorFor, firstAmount, hasAmount, scaleLine } from '#lib/recipes/scale.js';
 	import { convertUnits, DEFAULT_UNIT_SYSTEM, type UnitSystem } from '#lib/recipes/units.js';
+	import { isSeason } from '#lib/recipes/suggest.js';
 	import { iconFor } from '#lib/recipes/ingredient-icons.js';
 	import { isLanguage } from '#lib/recipes/languages.js';
 	import {
@@ -225,6 +226,31 @@
 
 	function removeTag(tag: string) {
 		if (recipe) saveTags(recipe.tags.filter((t) => t !== tag));
+	}
+
+	/** Records that the recipe was cooked today. It drops out of the next weekly suggestion. */
+	async function markCooked() {
+		if (!recipe) return;
+		try {
+			await recipeStore.update({ ...recipe, cookedAt: new Date().toISOString() });
+		} catch {
+			actionError = m.error_save_failed();
+		}
+	}
+
+	async function setSeason(value: string) {
+		if (!recipe || !isSeason(value)) return;
+		try {
+			await recipeStore.update({ ...recipe, season: value });
+		} catch {
+			actionError = m.error_save_failed();
+		}
+	}
+
+	function cookedText(cookedAt: string | null | undefined): string {
+		return cookedAt
+			? m.recipe_cooked_on({ date: new Date(cookedAt).toLocaleDateString(getLocale()) })
+			: m.recipe_never_cooked();
 	}
 
 	function addTag() {
@@ -862,6 +888,12 @@
 						>
 					{/if}
 					{#if page.data.signedIn}
+						<button type="button" class="action-button" onclick={markCooked}
+							>{m.recipe_mark_cooked()}</button
+						>
+						<span class="meta">{cookedText(recipe.cookedAt)}</span>
+					{/if}
+					{#if page.data.signedIn}
 						<button type="button" class="action-button" onclick={addToShopping}
 							>{m.shopping_add()}</button
 						>
@@ -1266,6 +1298,21 @@
 						</span>
 					{/each}
 				</div>
+				{#if editMode && page.data.signedIn && recipe}
+					<p class="season-row">
+						<label>
+							{m.season_label()}
+							<select
+								value={recipe.season ?? 'any'}
+								onchange={(event) => setSeason(event.currentTarget.value)}
+							>
+								<option value="cold">{m.season_cold()}</option>
+								<option value="warm">{m.season_warm()}</option>
+								<option value="any">{m.season_any()}</option>
+							</select>
+						</label>
+					</p>
+				{/if}
 				{#if editMode && page.data.signedIn}
 					<div class="tag-add">
 						<input

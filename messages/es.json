@@ -263,5 +263,16 @@
 	"join_error_limit": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
 	"join_error_exists": "Ya existe una cuenta con este correo. Entra en su lugar.",
 	"join_error_failed": "Algo ha fallado. Inténtalo de nuevo.",
-	"join_error_signin": "Tu cuenta está lista. Entra con tu correo y tu contraseña."
+	"join_error_signin": "Tu cuenta está lista. Entra con tu correo y tu contraseña.",
+	"suggestion_heading": "Sugerida esta semana",
+	"suggestion_not_now": "Ahora no",
+	"suggestion_cooked": "Marcar como cocinada",
+	"suggestion_empty": "Añade una receta para recibir una sugerencia.",
+	"recipe_cooked_on": "Cocinada el {date}",
+	"recipe_never_cooked": "Aún no cocinada",
+	"recipe_mark_cooked": "Marcar como cocinada",
+	"season_label": "Temporada",
+	"season_cold": "Para el frío",
+	"season_warm": "Para el calor",
+	"season_any": "Cualquier época"
 }

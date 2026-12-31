@@ -263,5 +263,16 @@
 	"join_error_limit": "Too many tries. Wait a minute and try again.",
 	"join_error_exists": "An account with this email already exists. Sign in instead.",
 	"join_error_failed": "Something went wrong. Try again.",
-	"join_error_signin": "Your account is ready. Sign in with your email and password."
+	"join_error_signin": "Your account is ready. Sign in with your email and password.",
+	"suggestion_heading": "Suggested this week",
+	"suggestion_not_now": "Not now",
+	"suggestion_cooked": "Mark cooked",
+	"suggestion_empty": "Add a recipe to get a suggestion.",
+	"recipe_cooked_on": "Cooked on {date}",
+	"recipe_never_cooked": "Not cooked yet",
+	"recipe_mark_cooked": "Mark cooked",
+	"season_label": "Season",
+	"season_cold": "Cold weather",
+	"season_warm": "Warm weather",
+	"season_any": "Any time"
 }

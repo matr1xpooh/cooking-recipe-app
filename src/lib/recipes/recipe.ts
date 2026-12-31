@@ -1,3 +1,5 @@
+import type { Season } from './suggest';
+
 /** Where a recipe's ingredient list came from. The list stays editable whatever the source. */
 export type IngredientSource = 'typed' | 'web' | 'image';
 
@@ -75,6 +77,12 @@ export interface Recipe {
 	tags: Tag[];
 	createdAt: string;
 	archived: boolean;
+	/** Cold-weather, warm-weather, or any season. Missing means "any". */
+	season?: Season;
+	/** When the recipe was last marked cooked (ISO time). Null or missing when never. */
+	cookedAt?: string | null;
+	/** When the recipe was last put off with "Not now" (ISO time). Null or missing when never. */
+	notNowAt?: string | null;
 }
 
 /** Raw values as typed in the add-recipe form. Lists are one item per line. */

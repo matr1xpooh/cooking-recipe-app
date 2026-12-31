@@ -263,5 +263,16 @@
 	"join_error_limit": "Massa intents. Espera un minut i torna-ho a provar.",
 	"join_error_exists": "Ja hi ha un compte amb aquest correu. Entra al seu lloc.",
 	"join_error_failed": "Alguna cosa ha fallat. Torna-ho a provar.",
-	"join_error_signin": "El teu compte ja està a punt. Entra amb el correu i la contrasenya."
+	"join_error_signin": "El teu compte ja està a punt. Entra amb el correu i la contrasenya.",
+	"suggestion_heading": "Suggerida aquesta setmana",
+	"suggestion_not_now": "Ara no",
+	"suggestion_cooked": "Marca com a cuinada",
+	"suggestion_empty": "Afegeix una recepta per rebre una suggerència.",
+	"recipe_cooked_on": "Cuinada el {date}",
+	"recipe_never_cooked": "Encara no cuinada",
+	"recipe_mark_cooked": "Marca com a cuinada",
+	"season_label": "Temporada",
+	"season_cold": "Per al fred",
+	"season_warm": "Per a la calor",
+	"season_any": "Qualsevol època"
 }

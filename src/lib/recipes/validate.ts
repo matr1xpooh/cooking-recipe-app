@@ -7,6 +7,7 @@ import {
 	type Tag
 } from './recipe';
 import { decodeEntities } from './import';
+import { isSeason } from './suggest';
 
 /** Checks a value has the shape of a stored recipe. Optional fields may be missing. */
 export function isRecipe(value: unknown): value is Recipe {
@@ -73,8 +74,15 @@ export function normalizeRecipe(r: Recipe & { category?: unknown }): Recipe {
 		source,
 		tags: tagsOf(r),
 		createdAt: r.createdAt,
-		archived: r.archived
+		archived: r.archived,
+		season: isSeason(r.season) ? r.season : 'any',
+		cookedAt: isIsoTime(r.cookedAt) ? r.cookedAt : null,
+		notNowAt: isIsoTime(r.notNowAt) ? r.notNowAt : null
 	};
+}
+
+function isIsoTime(value: unknown): value is string {
+	return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
 /**

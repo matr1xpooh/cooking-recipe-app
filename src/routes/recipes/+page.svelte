@@ -15,6 +15,7 @@
 	import { translationCache } from '#lib/recipes/translation-cache.js';
 	import { TagNames } from '#lib/recipes/tag-names.svelte.js';
 	import { matchesName } from '#lib/recipes/recipe.js';
+	import { pickSuggestion } from '#lib/recipes/suggest.js';
 	import { TAGS, type Recipe, type Tag } from '#lib/recipes/recipe.js';
 	import { loadImage } from '#lib/recipes/image-store.js';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -29,7 +30,7 @@
 		} catch {
 			hintSeen = false;
 		}
-		return recipeStore.load();
+		void recipeStore.load().finally(() => (loaded = true));
 	});
 
 	/** Each card shows the recipe's first photo. Loaded once per recipe, released when the page closes. */
@@ -100,6 +101,27 @@
 	let busy = $state(false);
 	let actionError = $state<string | null>(null);
 	let hintSeen = $state(true);
+	let loaded = $state(false);
+
+	/** This week's suggestion from the library (issue #36). Null while loading or when the library is empty. */
+	const suggestion = $derived(pickSuggestion(recipeStore.recipes, new Date()));
+
+	/** The suggestion's last cooking: its date, or "not cooked yet". */
+	function cookedLabel(recipe: Recipe): string {
+		return recipe.cookedAt
+			? m.recipe_cooked_on({ date: new Date(recipe.cookedAt).toLocaleDateString(getLocale()) })
+			: m.recipe_never_cooked();
+	}
+
+	/** Puts the suggestion off: it goes to the back of the rotation. */
+	function suggestionNotNow(recipe: Recipe) {
+		return run(() => recipeStore.update({ ...recipe, notNowAt: new Date().toISOString() }));
+	}
+
+	/** Records that the suggestion was cooked, so it drops out of the next suggestion. */
+	function suggestionCooked(recipe: Recipe) {
+		return run(() => recipeStore.update({ ...recipe, cookedAt: new Date().toISOString() }));
+	}
 
 	const inView = $derived(recipeStore.recipes.filter((r) => r.archived === (view === 'archive')));
 
@@ -256,6 +278,34 @@
 
 	{#if recipeStore.loadError}
 		<p role="alert">{m.error_load_failed()}</p>
+	{/if}
+
+	{#if page.data.signedIn && view === 'recipes' && loaded}
+		<section class="suggestion" aria-labelledby="suggestion-heading">
+			<h2 id="suggestion-heading">{m.suggestion_heading()}</h2>
+			{#if suggestion}
+				<p>
+					<a href={resolve('/recipes/[id]', { id: suggestion.id })}>{suggestion.title}</a>
+					<span class="meta">{cookedLabel(suggestion)}</span>
+				</p>
+				<p class="suggestion-actions">
+					<button
+						type="button"
+						class="action-button secondary"
+						disabled={busy}
+						onclick={() => suggestionNotNow(suggestion)}>{m.suggestion_not_now()}</button
+					>
+					<button
+						type="button"
+						class="action-button"
+						disabled={busy}
+						onclick={() => suggestionCooked(suggestion)}>{m.suggestion_cooked()}</button
+					>
+				</p>
+			{:else}
+				<p>{m.suggestion_empty()}</p>
+			{/if}
+		</section>
 	{/if}
 
 	{#if page.data.signedIn}
