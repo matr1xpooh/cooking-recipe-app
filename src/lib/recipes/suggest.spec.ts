@@ -81,6 +81,18 @@ describe('pickSuggestion', () => {
 		expect(pickSuggestion([put, other], inMonth(4))?.id).toBe('other');
 	});
 
+	it('brings back a put-off recipe once the other one is put off more recently', () => {
+		const first = recipe('first');
+		const second = recipe('second');
+		const afterFirstNotNow = [{ ...first, notNowAt: '2026-04-10T10:00:00.000Z' }, second];
+		expect(pickSuggestion(afterFirstNotNow, inMonth(4))?.id).toBe('second');
+		const afterSecondNotNow = [
+			{ ...first, notNowAt: '2026-04-10T10:00:00.000Z' },
+			{ ...second, notNowAt: '2026-04-11T10:00:00.000Z' }
+		];
+		expect(pickSuggestion(afterSecondNotNow, inMonth(4))?.id).toBe('first');
+	});
+
 	it('uses whichever of cooked or "Not now" is later', () => {
 		const both = recipe('both', {
 			cookedAt: '2026-01-01T10:00:00.000Z',

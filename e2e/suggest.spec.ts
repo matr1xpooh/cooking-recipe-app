@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { addRecipe } from './helpers';
+import { addRecipe, moreItem } from './helpers';
 
 /** The weekly suggestion card on the recipe list. */
 function suggestion(page: import('@playwright/test').Page) {
@@ -43,4 +43,17 @@ test('a recipe marked cooked on its page shows the date', async ({ page }) => {
 
 	await page.getByRole('button', { name: 'Mark cooked', exact: true }).tap();
 	await expect(page.getByText(/Cooked on|Cocinada el|Cuinada el|Приготовлено/)).toBeVisible();
+});
+
+test('a season chosen in edit mode is saved and still there after a reload', async ({ page }) => {
+	await addRecipe(page, 'Season soup');
+
+	await moreItem(page, 'Edit recipe');
+	await page.getByLabel('Season', { exact: false }).selectOption('warm');
+	await page.getByRole('button', { name: 'Done', exact: true }).tap();
+
+	await page.reload();
+	await page.waitForLoadState('networkidle');
+	await moreItem(page, 'Edit recipe');
+	await expect(page.getByLabel('Season', { exact: false })).toHaveValue('warm');
 });
